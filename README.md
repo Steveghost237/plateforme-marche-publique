@@ -186,8 +186,15 @@ Documentation interactive complète : `http://localhost:8001/docs` (Swagger).
 
 ---
 
-## 🌿 Branches
+## 🌿 Branches & collaborateurs
 
-- `main` — branche principale (déclenche le déploiement Vercel)
-- `anagu` — branche de développement
-- `titus`, `dev_back` — branches collaborateurs
+| Branche   | Collaborateur | Périmètre |
+|-----------|---------------|-----------|
+| `main`    | —             | Branche principale — source de vérité, déclenche le déploiement auto (Vercel frontend / Render API) |
+| `anagu`   | **Yves ANAGUE** | Développement principal : marketplace complet, menus composables, paiements multi-canal, fidélité à coupons, suggestions, admin multi-rôles |
+| `titus`   | **Titus** | Auth & mobile : validation email unique, cooldown OTP 60 s, configuration API de l'app mobile Flutter |
+| `dev_back`| **Dev back** | Intégration backend/mobile : panier, pubspec Flutter, ajustements API pour l'app mobile |
+
+> Workflow : chacun travaille sur sa branche → merge dans `main` après revue.
+> Ne jamais pousser `.env` ni `*.sqlite3` (gitignorés) — partager la base
+> et la config **hors git** en privé.
