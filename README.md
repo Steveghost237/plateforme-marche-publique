@@ -188,12 +188,12 @@ Documentation interactive complète : `http://localhost:8001/docs` (Swagger).
 
 ## 🌿 Branches & collaborateurs
 
-| Branche   | Collaborateur | Périmètre |
-|-----------|---------------|-----------|
-| `main`    | —             | Branche principale — source de vérité, déclenche le déploiement auto (Vercel frontend / Render API) |
-| `anagu`   | **Yves ANAGUE** | Développement principal : marketplace complet, menus composables, paiements multi-canal, fidélité à coupons, suggestions, admin multi-rôles |
-| `titus`   | **Titus** | Auth & mobile : validation email unique, cooldown OTP 60 s, configuration API de l'app mobile Flutter |
-| `dev_back`| **Dev back** | Intégration backend/mobile : panier, pubspec Flutter, ajustements API pour l'app mobile |
+| Branche   | Collaborateur |
+|-----------|---------------|
+| `main`    | Branche principale — source de vérité, déploiement auto |
+| `anagu`   | Yves ANAGUE |
+| `titus`   | Titus |
+| `dev_back`| Dev back |
 
 > Workflow : chacun travaille sur sa branche → merge dans `main` après revue.
 > Ne jamais pousser `.env` ni `*.sqlite3` (gitignorés) — partager la base
