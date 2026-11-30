@@ -526,7 +526,7 @@ export default function Accueil() {
           </p>
           <div className="flex flex-wrap justify-center gap-4 mb-6">
             <a
-              href="https://github.com/Steveghost237/plateforme-marche-publique/releases/download/apk-latest/comebuy.apk"
+              href="https://github.com/Steveghost237/plateforme-marche-publique/releases/download/v1.0.0/app-release.apk"
               download
               className="flex items-center gap-3 bg-amber-500 text-[#0D2137] px-8 py-4 rounded-xl font-bold text-sm hover:bg-amber-400 transition-colors shadow-xl shadow-amber-500/20"
             >
