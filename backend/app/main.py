@@ -14,7 +14,7 @@ from app.api.routes_extra import (
 )
 from app.api.webhooks import webhook_router
 
-app = FastAPI(title="Marché en Ligne API", version="2.0.0", docs_url="/docs", redoc_url="/redoc")
+app = FastAPI(title="ComeBuy / Marché·CM API", version="2.0.0", docs_url="/docs", redoc_url="/redoc")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 

@@ -67,7 +67,6 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  String? _devOtp;
   String _otpCanal = 'email'; // 'email' ou 'sms'
 
   String get otpCanal => _otpCanal;
@@ -80,7 +79,6 @@ class AuthProvider with ChangeNotifier {
   }) async {
     _isLoading = true;
     _error = null;
-    _devOtp = null;
     notifyListeners();
 
     try {
@@ -90,15 +88,12 @@ class AuthProvider with ChangeNotifier {
         if (email != null && email.isNotEmpty) 'email': email.trim().toLowerCase(),
       };
 
-      final response = await _api.post(
+      await _api.post(
         '/auth/inscription/otp',
         body,
         auth: false,
       );
 
-      if (response != null && response['otp_dev'] != null) {
-        _devOtp = response['otp_dev'].toString();
-      }
       // Si un email a été fourni, on affiche toujours le canal email
       _otpCanal = (email != null && email.isNotEmpty) ? 'email' : 'sms';
 
@@ -111,8 +106,6 @@ class AuthProvider with ChangeNotifier {
       rethrow;
     }
   }
-
-  String? get devOtp => _devOtp;
 
   Future<void> verifyOtp({
     required String telephone,

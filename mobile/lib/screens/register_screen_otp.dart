@@ -61,58 +61,11 @@ class _RegisterScreenOtpState extends State<RegisterScreenOtp> {
       if (mounted) {
         final authProvider = Provider.of<AuthProvider>(context, listen: false);
         final canal = authProvider.otpCanal == 'email' ? 'Gmail' : 'SMS';
-        final devOtp = authProvider.devOtp;
-        debugPrint('[REGISTER OTP] devOtp = $devOtp');
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            title: const Text('Code de vérification'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (devOtp != null && devOtp.isNotEmpty) ...[
-                  const Text(
-                    'Votre code OTP :',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.green, width: 2),
-                    ),
-                    child: Text(
-                      devOtp,
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 6,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ),
-                ] else
-                  Text(
-                    'Un code de vérification a été envoyé sur votre $canal.',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Veuillez entrer le code ci-dessus. Il est valable 5 minutes.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('OK'),
-              ),
-            ],
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Code de vérification envoyé sur votre $canal. Valable 5 minutes.'),
+            backgroundColor: const Color(0xFF2D7D46),
+            duration: const Duration(seconds: 5),
           ),
         );
       }

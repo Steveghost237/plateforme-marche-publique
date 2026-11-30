@@ -160,7 +160,9 @@ def demande_otp(request: Request, p: DemandeOTPIn, db: Session = Depends(get_db)
             db.rollback()
             raise HTTPException(409, "Numéro ou adresse email déjà utilisé")
     debug = settings.DEBUG
-    print(f"[OTP DEV] {p.telephone} -> {otp} (unique: {attempt + 1 if 'attempt' in locals() else 'max'})")
+    # En dev uniquement : afficher l'OTP dans les logs (jamais en production)
+    if debug:
+        print(f"[OTP DEV] {p.telephone} -> {otp}")
 
     # ── Envoi OTP par EMAIL (canal principal) ──
     email_result = send_otp_email(p.email, user.nom_complet or "", otp, contexte="inscription")
@@ -173,66 +175,38 @@ def demande_otp(request: Request, p: DemandeOTPIn, db: Session = Depends(get_db)
     if debug:
         resp["email_status"] = email_result
         resp["sms_status"] = sms_result
-    print(f"[DEBUG] settings.DEBUG={settings.DEBUG}, resp={resp}")
     return resp
 
 @router.post("/inscription/verifier")
 def verifier_otp(p: VerifOTPIn, db: Session = Depends(get_db)):
     try:
-        # Nettoyer le code saisi (espaces, tirets, etc.)
         otp_code = p.otp_code.strip().replace(" ", "").replace("-", "")
-        print(f"[DEBUG] Vérification OTP pour {p.telephone} avec code {otp_code}")
-
         user = db.query(Utilisateur).filter(Utilisateur.telephone == p.telephone).first()
-        print(f"[DEBUG] Utilisateur trouvé: {user is not None}")
-        
-        if not user: 
-            print(f"[DEBUG] Utilisateur non trouvé pour {p.telephone}")
+        if not user:
             raise HTTPException(404, "Numéro introuvable")
-        
-        print(f"[DEBUG] OTP stocké: {user.otp_code}, OTP reçu: {otp_code}")
-        print(f"[DEBUG] Tentatives: {user.otp_tentatives or 0}")
-        print(f"[DEBUG] Expiration: {user.otp_expire_at}")
-
         if (user.otp_tentatives or 0) >= 3:
             raise HTTPException(429, "Trop de tentatives")
-
-        # Vérification simplifiée de l'expiration
         if not user.otp_expire_at:
             raise HTTPException(400, "OTP expiré")
-
         now = datetime.utcnow()
         expire = user.otp_expire_at
         if expire.tzinfo is not None:
             expire = expire.replace(tzinfo=None)
         if now > expire:
-            print(f"[DEBUG] OTP expiré: {now} > {expire}")
             raise HTTPException(400, "OTP expiré")
-
         if user.otp_code != otp_code:
-            print(f"[DEBUG] OTP incorrect: {user.otp_code} != {otp_code}")
             user.otp_tentatives = (user.otp_tentatives or 0) + 1
             db.commit()
             raise HTTPException(400, "OTP incorrect")
-            
-        # Nettoyer l'OTP après validation
         user.otp_code = None
         user.otp_tentatives = 0
         db.commit()
-        
-        print(f"[DEBUG] OTP validé avec succès")
         return {"message": "OTP vérifié"}
-        
     except HTTPException:
-        # Laisser passer les erreurs HTTP que nous contrôlons
         raise
     except Exception as e:
-        # Logger l'erreur détaillée
-        print(f"[ERROR] OTP verification failed: {str(e)}")
-        print(f"[ERROR] Type: {type(e).__name__}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(500, f"Erreur lors de la vérification OTP: {str(e)}")
+        import traceback; traceback.print_exc()
+        raise HTTPException(500, "Erreur lors de la vérification OTP")
 
 @router.post("/inscription/finaliser", response_model=TokenOut)
 def finaliser(p: FinaliserInscriptionIn, db: Session = Depends(get_db)):

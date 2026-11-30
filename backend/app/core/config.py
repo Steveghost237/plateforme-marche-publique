@@ -3,7 +3,7 @@ from typing import List
 
 class Settings(BaseSettings):
     APP_NAME: str = "Marché en Ligne"
-    DEBUG: bool = True
+    DEBUG: bool = False
     ALLOWED_ORIGINS: List[str] = ["http://localhost:5173"]
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/marche_db"
     SECRET_KEY: str = "changez-cette-cle-en-production-minimum-32-chars"

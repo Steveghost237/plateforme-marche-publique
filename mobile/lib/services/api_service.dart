@@ -28,8 +28,10 @@ class ApiService {
 
   Future<void> clearToken() async {
     _token = null;
+    _refreshToken = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
+    await prefs.remove('refresh_token');
   }
 
   Map<String, String> _getHeaders({bool includeAuth = true}) {

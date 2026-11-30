@@ -24,7 +24,13 @@ api.interceptors.response.use(r => r, async err => {
         localStorage.setItem('refresh_token', data.refresh_token)
         orig.headers.Authorization = `Bearer ${data.access_token}`
         return api(orig)
-      } catch { localStorage.removeItem('auth'); window.location.href = '/connexion' }
+      } catch {
+        // Nettoyage complet de la session avant redirection
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('refresh_token')
+        localStorage.removeItem('auth')
+        window.location.href = '/connexion'
+      }
     }
   }
   return Promise.reject(err)

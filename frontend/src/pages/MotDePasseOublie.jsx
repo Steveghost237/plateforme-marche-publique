@@ -60,6 +60,22 @@ export default function MotDePasseOublie() {
     if (val && i < 5) document.getElementById(`rotp-${i+1}`)?.focus()
   }
 
+  const handleOtpPaste = (e) => {
+    e.preventDefault()
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+    if (!pasted) return
+    const next = ['','','','','','']
+    pasted.split('').forEach((c, i) => { next[i] = c })
+    setOtp(next)
+    document.getElementById(`rotp-${Math.min(pasted.length, 5)}`)?.focus()
+  }
+
+  const handleOtpKeyDown = (i, e) => {
+    if (e.key === 'Backspace' && !otp[i] && i > 0) {
+      document.getElementById(`rotp-${i-1}`)?.focus()
+    }
+  }
+
   const strength = getPasswordStrength(newPwd)
 
   return (
@@ -117,8 +133,11 @@ export default function MotDePasseOublie() {
             <form onSubmit={verifyOtp} className="space-y-5">
               <div className="flex gap-2 justify-center">
                 {otp.map((d, i) => (
-                  <input key={i} id={`rotp-${i}`} maxLength={1} value={d} onChange={e => handleOtp(i, e.target.value)}
-                    type="tel" inputMode="numeric"
+                  <input key={i} id={`rotp-${i}`} maxLength={1} value={d}
+                    onChange={e => handleOtp(i, e.target.value)}
+                    onPaste={i === 0 ? handleOtpPaste : undefined}
+                    onKeyDown={e => handleOtpKeyDown(i, e)}
+                    type="tel" inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'}
                     className="w-11 h-14 border-2 border-gray-200 focus:border-[#0D2137] rounded-xl text-center text-xl font-bold text-[#0D2137] focus:outline-none transition-colors"/>
                 ))}
               </div>
