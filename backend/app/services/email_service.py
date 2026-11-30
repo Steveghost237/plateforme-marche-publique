@@ -162,7 +162,7 @@ def _html_welcome(nom: str, telephone: str, role: str, mot_de_passe: str = None)
     </div>
     {creds_block}
     {role_msg}
-    <a href="https://comebuy-frontend.vercel.app" class="btn">Accéder à ComeBuy →</a>
+    <a href="{settings.FRONTEND_URL}" class="btn">Accéder à ComeBuy →</a>
   </div>
   {_footer()}
 </div></body></html>"""
@@ -219,7 +219,7 @@ def _html_invoice(nom: str, numero: str, lignes: list, sous_total: int,
     <div class="warn" style="background:#F0FDF4;border-color:#16A34A;color:#166534">
       ✅ Nous préparons votre commande. Vous serez notifié(e) à chaque étape.
     </div>
-    <a href="https://comebuy-frontend.vercel.app/commandes" class="btn">Suivre ma commande →</a>
+    <a href="{settings.FRONTEND_URL}/commandes" class="btn">Suivre ma commande →</a>
   </div>
   {_footer()}
 </div></body></html>"""
@@ -268,7 +268,7 @@ def _html_livreur_assigne(client_nom: str, livreur_nom: str, livreur_tel: str,
     <div style="background:#F9FAFB;border-radius:10px;padding:16px;margin:16px 0">{rows}
     </div>
     <p style="font-size:13px;color:#6B7280">{action}</p>
-    <a href="https://comebuy-frontend.vercel.app/commandes" class="btn">Suivre la commande \u2192</a>
+    <a href="{settings.FRONTEND_URL}/commandes" class="btn">Suivre la commande \u2192</a>
   </div>
   {_footer()}
 </div></body></html>"""

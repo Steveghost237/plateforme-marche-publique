@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     BREVO_API_KEY: str = ""
     BREVO_SENDER_EMAIL: str = "wibchallenge@gmail.com"
     EMAIL_SIMULATION: bool = False  # True en local : emails "envoyés" dans la console
+    FRONTEND_URL: str = "http://localhost:5173"  # URL frontend pour liens dans emails
 
     class Config:
         env_file = ".env"
