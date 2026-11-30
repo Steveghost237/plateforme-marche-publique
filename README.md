@@ -188,10 +188,10 @@ Documentation interactive complète : `http://localhost:8001/docs` (Swagger).
 
 ## 🌿 Branches
 
-- `main` — branche principale (source de vérité, déploiement auto)
-- `anagu` — branche de développement
-- `titus` — branche collaborateur
-- `dev_back` — branche collaborateur
+- `main`
+- `anagu`
+- `titus`
+- `dev_back`
 
 > Workflow : chacun travaille sur sa branche → merge dans `main` après revue.
 > Ne jamais pousser `.env` ni `*.sqlite3` (gitignorés) — partager la base
