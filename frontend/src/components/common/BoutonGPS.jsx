@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { MapPin } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-// Bouton "Utiliser ma position" : capture le GPS du navigateur et le remonte
-// via onCoords({latitude, longitude}). Si refusé, le backend géocode le nom.
+// Bouton "Utiliser ma position" : capture le GPS du navigateur, reverse-geocode
+// en adresse (quartier, ville) et remonte via onCoords({latitude, longitude, quartier, ville}).
+// Si refusé ou échec geocoding, le backend géocode le nom de l'adresse.
 export default function BoutonGPS({ onCoords }) {
   const [loading, setLoading] = useState(false)
   const [captured, setCaptured] = useState(false)
@@ -12,10 +13,27 @@ export default function BoutonGPS({ onCoords }) {
     if (!navigator.geolocation) { toast.error('Géolocalisation non supportée'); return }
     setLoading(true)
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        onCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude })
-        setCaptured(true); setLoading(false)
-        toast.success('Position GPS enregistrée')
+      async (pos) => {
+        const { latitude, longitude } = pos.coords
+        // Reverse geocoding OpenStreetMap Nominatim (gratuit, pas de clé API)
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=fr`,
+            { headers: { 'User-Agent': 'ComeBuy-MarcheCM/1.0' } }
+          )
+          const data = await resp.json()
+          const addr = data?.address || {}
+          const quartier = addr.suburb || addr.neighbourhood || addr.village || addr.quarter || ''
+          const ville = addr.city || addr.town || addr.municipality || addr.state || 'Yaoundé'
+          onCoords({ latitude, longitude, quartier, ville })
+          setCaptured(true); setLoading(false)
+          toast.success(`Position enregistrée — ${quartier || ville}`)
+        } catch {
+          // Si geocoding échoue, on garde les coordonnées brutes
+          onCoords({ latitude, longitude })
+          setCaptured(true); setLoading(false)
+          toast.success('Position GPS enregistrée — complétez l\'adresse')
+        }
       },
       () => {
         setLoading(false)

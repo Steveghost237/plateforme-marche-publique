@@ -686,7 +686,11 @@ export function Checkout() {
                   <select className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]" value={newAdr.ville} onChange={e => setNewAdr({...newAdr, ville: e.target.value})}>
                     <option>Yaoundé</option><option>Douala</option>
                   </select>
-                  <BoutonGPS onCoords={c => setNewAdr(n => ({ ...n, ...c }))}/>
+                  <BoutonGPS onCoords={c => {
+                    // Normalise la ville pour matcher le select (Yaoundé/Douala uniquement)
+                    const ville = c.ville && /douala/i.test(c.ville) ? 'Douala' : 'Yaoundé'
+                    setNewAdr(n => ({ ...n, ...c, ville }))
+                  }}/>
                   <div className="flex gap-2">
                     <button onClick={addAdresse} disabled={!newAdr.quartier} className="flex-1 bg-[#0D2137] text-white text-sm py-2 rounded-xl font-semibold hover:bg-amber-400 hover:text-gray-900 transition-all disabled:opacity-40">Ajouter</button>
                     <button onClick={() => setShowNewAdr(false)} className="flex-1 border border-gray-200 text-gray-500 text-sm py-2 rounded-xl font-medium">Annuler</button>
