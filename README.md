@@ -1,221 +1,193 @@
-# 🏪 Marché en Ligne — Cameroun
+# 🏪 ComeBuy / Marché·CM — Plateforme de marché en ligne
 
-Plateforme de marché en ligne avec livraison à domicile.
-**Backend** : Python 3.11 + FastAPI · **Frontend** : React 18 + Tailwind CSS · **DB** : PostgreSQL 15
+> **Problème** : absence de solution digitale locale pour commander ses produits
+> frais du marché et composer ses plats camerounais en ligne à Yaoundé et Douala.
+>
+> **Outils** : React 18, Vite, FastAPI, SQLAlchemy, SQLite/PostgreSQL, Tailwind CSS,
+> JWT, NotchPay, Campay, Stripe, PayPal.
+>
+> **Résultats** : marketplace multi-rôles (client, admin, agent commercial, livreur)
+> avec **465 produits** (dont **83 menus composables** à **575 ingrédients** ajustables),
+> 4 canaux de paiement (Mobile Money MTN/Orange, carte, PayPal, espèces à la livraison),
+> programme de fidélité à **coupons réellement utilisables** au checkout, livraison
+> tarifée par distance et poids, suggestions produits avec photo validées par admin.
 
 ---
 
-## 🚀 Installation en 5 étapes
+## 🚀 Installation locale
 
-### 1. Base de données PostgreSQL
-```bash
-# Créer la base
-psql -U postgres -c "CREATE DATABASE marche_db ENCODING 'UTF8';"
+### Prérequis
+- Python 3.11+
+- Node.js 18+
+- (Optionnel) PostgreSQL — SQLite fonctionne out-of-the-box en local
 
-# Importer le schéma complet (28 tables + données initiales)
-psql -U postgres -d marche_db -f marche_database_v2.sql
-```
+### 1. Backend (FastAPI)
 
-### 2. Backend Python (FastAPI)
-```bash
+```powershell
 cd backend
-
-# Environnement virtuel
 python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-
-# Dépendances
+.\venv\Scripts\Activate.ps1        # Windows (bash : source venv/bin/activate)
 pip install -r requirements.txt
 
-# Configuration
-cp .env.example .env
-# Éditer .env → mettre DATABASE_URL, SECRET_KEY
+copy .env.example .env             # adapter les valeurs (voir ci-dessous)
+python scripts/seed/create_tables_and_seed.py   # crée les tables + données de base
+python migrate_avantages.py        # migrations optionnelles
+python seed_recompenses.py         # catalogue de récompenses fidélité
 
-# Démarrer
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --port 8001 --reload
 ```
 
-### 3. Frontend React
-```bash
+**`.env` minimal pour le dev local :**
+```env
+DATABASE_URL=sqlite:///./marche_db.sqlite3
+SECRET_KEY=une-cle-local-peu-importe
+DEBUG=true
+EMAIL_SIMULATION=true              # les OTP/emails s'affichent dans la console
+FRONTEND_URL=http://localhost:5173
+```
+
+### 2. Frontend (React + Vite)
+
+```powershell
 cd frontend
-
-# Dépendances
 npm install
-
-# Démarrer
-npm run dev
+copy .env.example .env.local       # VITE_API_URL=http://localhost:8001/api
+npm run dev                        # → http://localhost:5173
 ```
 
-### 4. Accès
-| Service      | URL                              |
-|--------------|----------------------------------|
-| Frontend     | http://localhost:5173            |
-| API Swagger  | http://localhost:8000/docs       |
-| API ReDoc    | http://localhost:8000/redoc      |
-| Health check | http://localhost:8000/health     |
+### 3. Accès
 
-### 5. Compte admin par défaut
-| Champ       | Valeur              |
-|-------------|---------------------|
-| Téléphone   | +237600000000       |
-| Mot de passe| Admin@2026!         |
+| Service     | URL                              |
+|-------------|----------------------------------|
+| Frontend    | http://localhost:5173            |
+| API Swagger | http://localhost:8001/docs       |
+| Health      | http://localhost:8001/health     |
+
+### Comptes de test (seed)
+
+| Téléphone       | Rôle          | Mot de passe   |
+|-----------------|---------------|----------------|
+| `+237600000000` | super_admin   | `Admin@2026!`  |
+| `+237611111111` | client        | `Client@2026!` |
+| `+237622222222` | livreur       | `Livreur@2026!`|
+| `+237633333333` | agent         | `Agent@2026!`  |
+
+> Les OTP s'affichent dans le terminal backend (`[OTP DEV]`) quand
+> `EMAIL_SIMULATION=true` — pas besoin de vrai SMS/email en local.
 
 ---
 
-## 🏗️ Architecture du projet
+## 🏗️ Architecture
 
 ```
-marche/
-├── marche_database_v2.sql    ← Schéma PostgreSQL complet
-│
+plateforme-marche-publique/
 ├── backend/
-│   ├── .env.example
+│   ├── .env.example            ← toutes les variables documentées (PROD REQUIS / ALTERNATIVE)
 │   ├── requirements.txt
-│   └── app/
-│       ├── main.py           ← Point d'entrée FastAPI
-│       ├── core/
-│       │   ├── config.py     ← Configuration (env vars)
-│       │   ├── database.py   ← Connexion SQLAlchemy
-│       │   └── security.py   ← JWT + hachage mdp
-│       ├── models/
-│       │   └── models.py     ← 28 modèles SQLAlchemy
-│       ├── schemas/
-│       │   └── schemas.py    ← Schémas Pydantic (validation)
-│       └── api/
-│           ├── auth.py       ← /api/auth (OTP, JWT, profil)
-│           └── routes.py     ← Toutes les autres routes
+│   ├── app/
+│   │   ├── main.py             ← FastAPI + CORS + static/uploads
+│   │   ├── core/               ← config, database, security (JWT)
+│   │   ├── models/models.py    ← ~30 modèles SQLAlchemy
+│   │   ├── schemas/schemas.py  ← validation Pydantic
+│   │   ├── api/                ← auth.py, routes.py, routes_extra.py, webhooks.py
+│   │   └── services/           ← payment_service, email_service, sms_service
+│   ├── scripts/                ← seed/, ingredients/, images/, maintenance/, diagnostics/
+│   ├── migrate_*.py            ← migrations (avantages, points_achat, suggestions…)
+│   └── uploads/                ← avatars, suggestions, images produits (runtime)
 │
-└── frontend/
-    ├── package.json
-    ├── vite.config.js
-    ├── tailwind.config.js
-    └── src/
-        ├── main.jsx          ← Point d'entrée React
-        ├── App.jsx           ← Router + routes protégées
-        ├── styles/
-        │   └── globals.css   ← Tailwind + composants CSS
-        ├── utils/
-        │   └── api.js        ← Axios + auto-refresh token
-        ├── store/
-        │   └── index.js      ← Zustand (auth + panier)
-        ├── components/
-        │   └── common/
-        │       ├── Navbar.jsx
-        │       └── Footer.jsx
-        └── pages/
-            ├── Accueil.jsx   ← Page d'accueil
-            ├── Auth.jsx      ← Connexion + Inscription (3 étapes OTP)
-            ├── Catalogue.jsx ← Liste produits + détail + recherche
-            ├── Panier.jsx    ← Panier + Checkout (3 étapes)
-            ├── Compte.jsx    ← Profil, Commandes, Fidélité, Notifs
-            ├── Admin.jsx     ← Dashboard admin
-            └── Livreur.jsx   ← Espace livreur
+├── frontend/
+│   ├── .env.example / .env.local / .env.production
+│   └── src/
+│       ├── App.jsx             ← routes + protection par rôle
+│       ├── pages/              ← Accueil, Catalogue, Panier, Compte, Auth,
+│       │                         Admin*, Livreur, SuiviCommande, CommandeSucces…
+│       ├── components/common/  ← Navbar, Avatar, IngredientEditor, MarcheMapPicker…
+│       ├── store/              ← Zustand (auth, panier, langue)
+│       └── utils/              ← api.js (axios + refresh auto), format.js
+│
+├── mobile/                     ← app Flutter (cliente)
+├── landing/                    ← page vitrine statique
+└── .github/workflows/          ← CI : déploiement auto frontend → Vercel sur push main
 ```
 
 ---
 
-## 🔌 API Endpoints
+## 💳 Paiements
 
-### Authentification
-```
-POST /api/auth/inscription/otp       → Demander OTP
-POST /api/auth/inscription/verifier  → Vérifier OTP
-POST /api/auth/inscription/finaliser → Finaliser profil
-POST /api/auth/connexion             → Connexion
-POST /api/auth/refresh               → Refresh token
-GET  /api/auth/me                    → Profil actuel
-PUT  /api/auth/me                    → Modifier profil
-```
+| Méthode                | Provider     | Clés requises                          |
+|------------------------|--------------|----------------------------------------|
+| MTN MoMo / Orange Money| **Campay** (prioritaire si `CAMPAY_TOKEN`) sinon **NotchPay** | `CAMPAY_TOKEN` ou `NOTCHPAY_PUBLIC_KEY` |
+| Carte bancaire         | Stripe       | `STRIPE_SECRET_KEY` (`sk_live` en prod)|
+| PayPal                 | PayPal       | `PAYPAL_CLIENT_ID` + `PAYPAL_SECRET`   |
+| Espèces à la livraison | —            | aucune                                 |
 
-### Catalogue
-```
-GET  /api/catalogue/sections         → 5 sections
-GET  /api/catalogue/produits         → Liste (filtres: section, populaire, q)
-GET  /api/catalogue/produits/{slug}  → Détail + ingrédients
-POST /api/catalogue/produits         → Créer (admin)
-PUT  /api/catalogue/produits/{id}    → Modifier (admin)
-```
+> ⚠️ Sans clé configurée, le paiement MoMo **simule** un succès — pratique en dev,
+> **dangereux en prod** : toujours vérifier qu'un provider live est actif.
 
-### Commandes
-```
-POST /api/commandes/                    → Créer commande
-GET  /api/commandes/mes-commandes       → Mes commandes
-GET  /api/commandes/{id}                → Détail commande
-POST /api/commandes/{id}/payer          → Confirmer paiement
-POST /api/commandes/{id}/annuler        → Annuler
-POST /api/commandes/{id}/evaluer        → Évaluer livreur
-GET  /api/commandes/livreur/disponibles → Commandes dispo (livreur)
-POST /api/commandes/{id}/accepter       → Accepter (livreur)
-POST /api/commandes/{id}/statut         → Changer statut (livreur)
-```
+## ✉️ Emails & SMS
 
-### Fidélité
-```
-GET /api/fidelite/compte        → Solde & niveau
-GET /api/fidelite/transactions  → Historique points
-GET /api/fidelite/recompenses   → Catalogue récompenses
-```
-
-### Admin
-```
-GET /api/admin/dashboard              → KPIs du jour
-GET /api/admin/commandes              → Toutes les commandes
-GET /api/admin/livreurs               → Tous les livreurs
-GET /api/admin/utilisateurs           → Tous les utilisateurs
-GET /api/admin/stats                  → Stats produits
-PUT /api/admin/commandes/{id}/assigner/{livreur_id}
-GET /api/admin/parametres             → Config plateforme
-PUT /api/admin/parametres/{cle}       → Modifier config
-```
+- **Emails** : cascade Brevo → Gmail SMTP → Resend → CodingMailer.
+  En local : `EMAIL_SIMULATION=true` affiche tout dans la console.
+- **SMS OTP** : Infobip (`INFOBIP_API_KEY`). Sinon le code OTP part **par email**.
+- Variables détaillées : voir `backend/.env.example` (sections 🔴 PROD REQUIS / 🟡 ALTERNATIVE / ⚪ OPTIONNEL).
 
 ---
 
-## 💡 Fonctionnalités
+## ✨ Fonctionnalités principales
 
-### Module Client
-- ✅ Inscription avec OTP par SMS (3 étapes)
-- ✅ Connexion sécurisée JWT (access + refresh tokens)
-- ✅ Catalogue avec 5 sections et filtres
-- ✅ Personnalisation des ingrédients (slider, quantité, toggle)
-- ✅ Panier persistant (localStorage via Zustand)
-- ✅ Commande en 3 étapes (adresse → créneau → paiement)
-- ✅ MTN Mobile Money, Orange Money, Espèces
-- ✅ Suivi des commandes en temps réel
-- ✅ Programme fidélité Bronze/Argent/Or/VIP
-- ✅ Notifications in-app
-- ✅ Évaluation des livreurs (1-5 étoiles)
+**Client** — inscription OTP 3 étapes, catalogue 5 sections + recherche, menus
+composables (curseurs d'ingrédients, prix recalculé en direct), panier persistant,
+checkout avec coupons fidélité, paiement multi-canal, suivi commande, suggestions
+produit avec photo, historique + recherche/filters, programme fidélité Bronze→VIP.
 
-### Module Livreur
-- ✅ Dashboard avec toggle disponible/hors ligne
-- ✅ Liste des commandes disponibles
-- ✅ Acceptation et suivi de commande
-- ✅ Changement de statut (marché → livraison → livré)
-- ✅ Historique des livraisons
-- ✅ Progression Junior → Sénior → Expert → Élite
+**Agent commercial** — confirmation des prix au marché (`prix_a_confirmer` →
+`en_attente_paiement`), gestion des points de vente.
 
-### Module Admin
-- ✅ Dashboard KPIs temps réel
-- ✅ Tableau des commandes récentes
-- ✅ Gestion des livreurs
-- ✅ Gestion des clients
-- ✅ Statistiques produits
-- ✅ Configuration de la plateforme
+**Admin** — dashboard KPIs, gestion produits/prix/ingrédients, validation des
+suggestions (édition complète avant publication), gestion utilisateurs/livreurs/
+agents, monitoring, configuration plateforme.
+
+**Livreur** — commandes disponibles, acceptation, suivi de statut, earnings,
+niveaux Junior→Élite.
 
 ---
 
-## 🛠️ Stack Technique
+## 🔌 API — endpoints principaux
 
-| Couche     | Technologie                        |
-|------------|------------------------------------|
-| Frontend   | React 18, Vite, Tailwind CSS, Zustand |
-| Backend    | Python 3.11, FastAPI, SQLAlchemy   |
-| Base de données | PostgreSQL 15                 |
-| Auth       | JWT (python-jose) + bcrypt         |
-| SMS OTP    | AfricasTalking (à configurer)      |
-| Fonts      | Cormorant Garamond + Jost          |
+```
+POST /api/auth/inscription/otp|verifier|finaliser   → onboarding OTP
+POST /api/auth/connexion | /refresh | GET /me       → session JWT
+GET  /api/catalogue/sections | /produits/{slug}     → catalogue
+POST /api/commandes/                               → créer commande
+GET  /api/commandes/mes-commandes                  → historique (paginé)
+POST /api/commandes/{id}/initier-paiement(-momo/-stripe/-paypal)
+GET  /api/commandes/{id}/statut-paiement-momo      → polling confirmation
+GET  /api/fidelite/compte | /avantages | /recompenses | POST /echanger/{id}
+GET  /api/admin/dashboard | /commandes | /utilisateurs | /suggestions…
+POST /api/webhooks/notchpay | /stripe | /paypal     → confirmations paiement
+```
+
+Documentation interactive complète : `http://localhost:8001/docs` (Swagger).
 
 ---
 
-## 📞 Contact
-- Email : contact@marche.cm
-- WhatsApp : +237 652 799 122
+## 🛠️ Stack
+
+| Couche   | Technologie |
+|----------|-------------|
+| Frontend | React 18, Vite, Tailwind CSS, Zustand, react-hot-toast |
+| Backend  | Python 3.11, FastAPI, SQLAlchemy, Pydantic, python-jose |
+| DB       | SQLite (dev) / PostgreSQL (prod) |
+| Paiements| NotchPay, Campay, Stripe, PayPal |
+| Emails   | Brevo / Gmail SMTP / Resend / CodingMailer |
+| SMS      | Infobip |
+| Mobile   | Flutter |
+| CI/CD    | GitHub Actions → Vercel (frontend), Render (API) |
+
+---
+
+## 🌿 Branches
+
+- `main` — branche principale (déclenche le déploiement Vercel)
+- `anagu` — branche de développement
+- `titus`, `dev_back` — branches collaborateurs
