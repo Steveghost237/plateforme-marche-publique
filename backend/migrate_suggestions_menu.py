@@ -8,9 +8,14 @@ from app.core.database import engine, SessionLocal
 
 def run():
     with engine.begin() as conn:
-        cols = [r[1] for r in conn.execute(text("PRAGMA table_info(suggestions_produits)"))]
+        # Compatible PostgreSQL (information_schema au lieu de PRAGMA SQLite)
+        result = conn.execute(text(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'suggestions_produits' AND table_schema = 'public'"
+        ))
+        cols = [r[0] for r in result]
         if "est_menu" not in cols:
-            conn.execute(text("ALTER TABLE suggestions_produits ADD COLUMN est_menu BOOLEAN DEFAULT 0"))
+            conn.execute(text("ALTER TABLE suggestions_produits ADD COLUMN est_menu BOOLEAN DEFAULT FALSE"))
             print("colonne est_menu ajoutée")
         if "ingredients_json" not in cols:
             conn.execute(text("ALTER TABLE suggestions_produits ADD COLUMN ingredients_json JSON"))
@@ -19,18 +24,18 @@ def run():
     db = SessionLocal()
     # Les suggestions déjà envoyées dans la section menus_ingredients sont des menus
     n_sugg = db.execute(text("""
-        UPDATE suggestions_produits SET est_menu = 1
+        UPDATE suggestions_produits SET est_menu = TRUE
         WHERE section_id = (SELECT id FROM sections WHERE code = 'menus_ingredients')
-          AND (est_menu IS NULL OR est_menu = 0)
+          AND (est_menu IS NULL OR est_menu = FALSE)
     """)).rowcount
     # Les produits déjà publiés depuis ces suggestions doivent devenir des menus
     n_prod = db.execute(text("""
-        UPDATE produits SET est_menu = 1
+        UPDATE produits SET est_menu = TRUE
         WHERE id IN (
             SELECT produit_cree_id FROM suggestions_produits
             WHERE produit_cree_id IS NOT NULL
               AND section_id = (SELECT id FROM sections WHERE code = 'menus_ingredients')
-        ) AND (est_menu IS NULL OR est_menu = 0)
+        ) AND (est_menu IS NULL OR est_menu = FALSE)
     """)).rowcount
     db.commit()
     print(f"suggestions marquées menu : {n_sugg} · produits réparés : {n_prod}")

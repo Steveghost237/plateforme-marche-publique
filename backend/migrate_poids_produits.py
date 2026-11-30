@@ -24,7 +24,12 @@ POIDS_DEFAUT = 0.5
 
 def run():
     with engine.connect() as c:
-        cols = [r[1] for r in c.execute(text("PRAGMA table_info(produits)"))]
+        # Compatible PostgreSQL (et SQLite via information_schema)
+        result = c.execute(text(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'produits' AND table_schema = 'public'"
+        ))
+        cols = [r[0] for r in result]
         if "poids_kg" not in cols:
             c.execute(text("ALTER TABLE produits ADD COLUMN poids_kg NUMERIC(6,2)"))
             c.commit()
