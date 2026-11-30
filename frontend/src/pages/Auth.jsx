@@ -77,6 +77,7 @@ export function Inscription() {
   const [email, setEmail] = useState('')
   const [op, setOp] = useState('MTN')
   const [otp, setOtp] = useState(['','','','','',''])
+  const [otpCanal, setOtpCanal] = useState('email')
   const [form, setForm] = useState({ nom_complet:'', mot_de_passe:'', role:'client', tel2:'' })
   const [show, setShow] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -88,9 +89,10 @@ export function Inscription() {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       toast.error('Adresse Gmail/email invalide'); return
     }
+    const telNorm = normalizeCameroonPhone(tel)
     setLoading(true)
     try {
-      const res = await api.post('/auth/inscription/otp', { telephone: tel, operateur: op, email: email.trim().toLowerCase() })
+      const res = await api.post('/auth/inscription/otp', { telephone: telNorm, operateur: op, email: email.trim().toLowerCase() })
       setOtpCanal('email')
       toast.success('Code de vérification envoyé sur votre adresse email ✉️')
       setStep(2)
@@ -103,8 +105,9 @@ export function Inscription() {
 
   const step2 = async e => {
     e.preventDefault(); setLoading(true)
+    const telNorm = normalizeCameroonPhone(tel)
     try {
-      await api.post('/auth/inscription/verifier', { telephone: tel, otp_code: otp.join('') })
+      await api.post('/auth/inscription/verifier', { telephone: telNorm, otp_code: otp.join('') })
       setStep(3)
     } catch(err) { toast.error(err.response?.data?.detail || 'OTP incorrect') }
     finally { setLoading(false) }
@@ -116,9 +119,10 @@ export function Inscription() {
     if (form.tel2 && !isValidCameroonPhone(form.tel2)) { toast.error('Second numéro invalide (ex: +237 6XX XXX XXX)'); return }
     if (form.tel2 && normalizeCameroonPhone(form.tel2) === normalizeCameroonPhone(tel)) { toast.error('Le second numéro doit être différent du premier'); return }
     setLoading(true)
+    const telNorm = normalizeCameroonPhone(tel)
     try {
       const { tel2, ...rest } = form
-      const { data } = await api.post('/auth/inscription/finaliser', { telephone: tel, email: email || undefined, telephone_secondaire: tel2 ? normalizeCameroonPhone(tel2) : undefined, ...rest })
+      const { data } = await api.post('/auth/inscription/finaliser', { telephone: telNorm, email: email || undefined, telephone_secondaire: tel2 ? normalizeCameroonPhone(tel2) : undefined, ...rest })
       setAuth(data.user, data.access_token, data.refresh_token)
       toast.success('Compte créé ! Bienvenue 🎉')
       navigate(data.user.role === 'livreur' ? '/livreur' : '/')

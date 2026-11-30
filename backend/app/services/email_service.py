@@ -3,10 +3,10 @@ Service d'envoi d'emails via Gmail SMTP (primaire) + CodingMailer (fallback).
 Gère : OTP inscription/reset, email de bienvenue, facture de commande.
 
 Variables d'environnement requises :
-  GMAIL_USER          — Adresse Gmail expéditrice (ex: comebuy237@gmail.com)
+  GMAIL_USER          — Adresse Gmail expéditrice (ex: wibchallenge@gmail.com)
   GMAIL_APP_PASSWORD  — Mot de passe d'application Google (16 caractères)
   CODINGMAILER_URL    — URL du mailer fallback (optionnel)
-  COMEBUY_ADMIN_EMAIL — Email admin (ex: comebuy237@gmail.com)
+  COMEBUY_ADMIN_EMAIL — Email admin (ex: wibchallenge@gmail.com)
 """
 import os
 import re

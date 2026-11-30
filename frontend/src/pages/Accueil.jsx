@@ -542,7 +542,7 @@ export default function Accueil() {
               <Phone size={13}/> +237 695 860 673
             </a>
             <span className="text-white/20 text-xs">|</span>
-            <a href="mailto:comebuy237@gmail.com" className="text-white/40 hover:text-white transition-colors text-xs">comebuy237@gmail.com</a>
+            <a href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL || 'wibchallenge@gmail.com'}`} className="text-white/40 hover:text-white transition-colors text-xs">{import.meta.env.VITE_CONTACT_EMAIL || 'wibchallenge@gmail.com'}</a>
           </div>
         </div>
       </section>
