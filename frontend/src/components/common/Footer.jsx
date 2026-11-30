@@ -68,7 +68,7 @@ export default function Footer({ className = '' }) {
             </div>
             <div className="flex items-center gap-2 text-xs">
               <Mail size={12} className="text-amber-400 shrink-0"/>
-              <a href="mailto:comebuy237@gmail.com" className="hover:text-white transition-colors">comebuy237@gmail.com</a>
+              <a href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL || 'wibchallenge@gmail.com'}`} className="hover:text-white transition-colors">{import.meta.env.VITE_CONTACT_EMAIL || 'wibchallenge@gmail.com'}</a>
             </div>
           </div>
           <p className="text-white/50 font-medium mt-5 mb-2 text-xs">Horaires de livraison</p>
