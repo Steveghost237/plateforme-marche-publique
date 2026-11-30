@@ -14,6 +14,8 @@ import socket
 import httpx
 from typing import Optional
 
+from app.core.config import settings
+
 # Charger .env (pydantic-settings ne pousse pas les variables dans os.environ)
 try:
     from dotenv import load_dotenv
@@ -288,7 +290,7 @@ async def initier_paiement(
         channel = _detect_momo_channel(tel_clean)
 
     init_payload = {
-        "email": email or f"{tel_clean.lstrip('+')}@comebuy.cm",
+        "email": email or f"{tel_clean.lstrip('+')}@{settings.FRONTEND_URL.replace('https://', '').replace('http://', '')}",
         "amount": int(montant_fcfa),
         "currency": "XAF",
         "phone": tel_clean,
@@ -453,8 +455,8 @@ async def initier_paiement_stripe(
         "mode": "payment",
         "client_reference_id": reference,
         "customer_email": email or "",
-        "success_url": success_url or "https://comebuy.cm/commande/succes?ref={CHECKOUT_SESSION_ID}",
-        "cancel_url": cancel_url or "https://comebuy.cm/commande/annule",
+        "success_url": success_url or f"{settings.FRONTEND_URL}/commande/succes?ref={{CHECKOUT_SESSION_ID}}",
+        "cancel_url": cancel_url or f"{settings.FRONTEND_URL}/panier",
     }
 
     try:
@@ -546,8 +548,8 @@ async def initier_paiement_paypal(
             },
         }],
         "application_context": {
-            "return_url": return_url or "https://comebuy.cm/commande/succes",
-            "cancel_url": cancel_url or "https://comebuy.cm/commande/annule",
+            "return_url": return_url or f"{settings.FRONTEND_URL}/commande/succes",
+            "cancel_url": cancel_url or f"{settings.FRONTEND_URL}/panier",
             "brand_name": "ComeBuy Marché",
             "user_action": "PAY_NOW",
         },

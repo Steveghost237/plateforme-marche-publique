@@ -13,12 +13,12 @@ class Settings(BaseSettings):
     AT_USERNAME: str = "sandbox"
     AT_API_KEY: str = ""
     CODINGMAILER_URL: str = "https://codingmailer.onrender.com/send-email"
-    COMEBUY_ADMIN_EMAIL: str = "wibchallenge@gmail.com"
-    GMAIL_USER: str = "wibchallenge@gmail.com"
+    COMEBUY_ADMIN_EMAIL: str = "comebuy237@gmail.com"
+    GMAIL_USER: str = "comebuy237@gmail.com"
     GMAIL_APP_PASSWORD: str = ""
     RESEND_API_KEY: str = ""
     BREVO_API_KEY: str = ""
-    BREVO_SENDER_EMAIL: str = "wibchallenge@gmail.com"
+    BREVO_SENDER_EMAIL: str = "comebuy237@gmail.com"
     EMAIL_SIMULATION: bool = False  # True en local : emails "envoyés" dans la console
     FRONTEND_URL: str = "http://localhost:5173"  # URL frontend pour liens dans emails
 

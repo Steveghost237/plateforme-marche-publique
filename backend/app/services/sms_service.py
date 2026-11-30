@@ -14,6 +14,7 @@ import httpx
 INFOBIP_API_KEY = os.environ.get("INFOBIP_API_KEY", "")
 INFOBIP_BASE_URL = os.environ.get("INFOBIP_BASE_URL", "https://api.infobip.com")
 SMS_SENDER = os.environ.get("SMS_SENDER", "MarcheCM")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://comebuy.vercel.app")
 
 
 async def envoyer_sms(telephone: str, message: str) -> dict:
@@ -58,7 +59,7 @@ def sms_confirmation_commande(numero_commande: str, total_fcfa: int, creneau: st
     )
     if creneau:
         msg += f"Créneau: {creneau.replace('_', ' ')}\n"
-    msg += "Suivez votre commande sur comebuy.vercel.app/commandes"
+    msg += f"Suivez votre commande sur {FRONTEND_URL}/commandes"
     return msg
 
 
