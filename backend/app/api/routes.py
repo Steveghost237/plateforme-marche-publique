@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 import os, uuid as _uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, text, or_
+from sqlalchemy import func, text, or_, cast, Date
 from typing import Optional, List
 from uuid import UUID
 
@@ -1494,24 +1494,24 @@ def admin_monitoring(db: Session = Depends(get_db), user=Depends(get_current_sta
     # Nouveaux inscrits aujourd'hui
     inscrits_today = db.query(Utilisateur).filter(
         Utilisateur.deleted_at.is_(None),
-        func.date(Utilisateur.created_at) == today
+        func.date(cast(Utilisateur.created_at, Date)) == today
     ).count()
 
     # Nouveaux inscrits ce mois
     first_of_month = today.replace(day=1)
     inscrits_mois = db.query(Utilisateur).filter(
         Utilisateur.deleted_at.is_(None),
-        func.date(Utilisateur.created_at) >= first_of_month
+        func.date(cast(Utilisateur.created_at, Date)) >= first_of_month
     ).count()
 
     # Commandes du jour (scopées au marché pour un agent)
     def _cq(): return _scope_cmd(db.query(Commande), user)
-    cmd_today = _cq().filter(func.date(Commande.created_at) == today).count()
+    cmd_today = _cq().filter(func.date(cast(Commande.created_at, Date)) == today).count()
     ca_today = _cq().filter(
-        Commande.statut.notin_(['annulee', 'brouillon']), func.date(Commande.payee_at) == today)\
+        Commande.statut.notin_(['annulee', 'brouillon']), func.date(cast(Commande.payee_at, Date)) == today)\
         .with_entities(func.coalesce(func.sum(Commande.total_fcfa), 0)).scalar() or 0
     en_cours = _cq().filter(Commande.statut.in_(['en_livraison', 'en_cours_marche', 'assignee'])).count()
-    livrees_today = _cq().filter(Commande.statut == 'livree', func.date(Commande.livree_at) == today).count()
+    livrees_today = _cq().filter(Commande.statut == 'livree', func.date(cast(Commande.livree_at, Date)) == today).count()
 
     # Produits
     total_produits = db.query(Produit).filter(Produit.deleted_at.is_(None), Produit.est_actif == True).count()

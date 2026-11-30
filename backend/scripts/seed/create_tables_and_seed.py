@@ -26,11 +26,14 @@ with engine.connect() as conn:
         print(f"Migration info: {e}")
     # Colonnes sondage post-livraison sur evaluations + 2e téléphone (idempotent)
     for stmt in [
-        "ALTER TABLE utilisateurs ADD COLUMN telephone_secondaire VARCHAR(20)",
-        "ALTER TABLE evaluations ADD COLUMN heure VARCHAR(30)",
-        "ALTER TABLE evaluations ADD COLUMN lieu VARCHAR(30)",
-        "ALTER TABLE evaluations ADD COLUMN conformite VARCHAR(20)",
-        "ALTER TABLE evaluations ADD COLUMN publier_temoignage BOOLEAN DEFAULT TRUE",
+        "ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS telephone_secondaire VARCHAR(20)",
+        "ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()",
+        "ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()",
+        "ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE",
+        "ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS heure VARCHAR(30)",
+        "ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS lieu VARCHAR(30)",
+        "ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS conformite VARCHAR(20)",
+        "ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS publier_temoignage BOOLEAN DEFAULT TRUE",
     ]:
         try:
             conn.execute(text(stmt))
