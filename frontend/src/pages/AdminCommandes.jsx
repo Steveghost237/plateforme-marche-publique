@@ -62,6 +62,8 @@ export default function AdminCommandes() {
   const [modal, setModal] = useState(null) // { type: 'detail' | 'assign', commande }
   const [detailFull, setDetailFull] = useState(null)
   const [detailErreur, setDetailErreur] = useState(null)
+  const [searchLivreur, setSearchLivreur] = useState('')
+  const [triLivreur, setTriLivreur] = useState('statut') // 'statut' | 'nom' | 'zone'
   const [erreur, setErreur] = useState('')
   const [ok, setOk] = useState('')
   const { confirm, ConfirmDialog } = useConfirm()
@@ -158,7 +160,18 @@ export default function AdminCommandes() {
   const ORDRE_STATUT = { disponible: 0, hors_ligne: 1, occupe: 2 }
   const livreursAssignables = livreurs
     .filter(l => l.est_verifie)
-    .sort((a, b) => (ORDRE_STATUT[a.statut] ?? 3) - (ORDRE_STATUT[b.statut] ?? 3))
+    .filter(l => {
+      if (!searchLivreur) return true
+      const q = searchLivreur.toLowerCase()
+      return l.nom_complet?.toLowerCase().includes(q)
+        || l.telephone?.toLowerCase().includes(q)
+        || (l.zone_couverte || '').toLowerCase().includes(q)
+    })
+    .sort((a, b) => {
+      if (triLivreur === 'nom') return (a.nom_complet || '').localeCompare(b.nom_complet || '')
+      if (triLivreur === 'zone') return (a.zone_couverte || '').localeCompare(b.zone_couverte || '')
+      return (ORDRE_STATUT[a.statut] ?? 3) - (ORDRE_STATUT[b.statut] ?? 3)
+    })
 
   // Stats rapides
   const stats = [
@@ -448,11 +461,30 @@ export default function AdminCommandes() {
               </div>
               <button onClick={() => setModal(null)} className="p-1 rounded-lg hover:bg-gray-100"><X size={18} /></button>
             </div>
-            <div className="p-5 space-y-2">
+            {/* Recherche + tri */}
+            <div className="px-5 pt-3 pb-1 space-y-2">
+              <input
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#0D2137]"
+                placeholder="Rechercher nom, téléphone ou zone..."
+                value={searchLivreur}
+                onChange={e => setSearchLivreur(e.target.value)}
+              />
+              <div className="flex gap-1">
+                {[['statut', 'Statut'], ['nom', 'Nom'], ['zone', 'Zone']].map(([k, label]) => (
+                  <button key={k} onClick={() => setTriLivreur(k)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                      triLivreur === k ? 'bg-[#0D2137] text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                    }`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="p-5 pt-2 space-y-2 max-h-[50vh] overflow-y-auto">
               {livreursAssignables.length === 0 ? (
                 <div className="text-center py-8 text-gray-400">
                   <Truck size={32} className="mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Aucun livreur vérifié</p>
+                  <p className="text-sm">Aucun livreur trouvé</p>
                 </div>
               ) : livreursAssignables.map(l => {
                 const missions = l.missions_actives || 0
@@ -465,6 +497,9 @@ export default function AdminCommandes() {
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-navy text-sm truncate">{l.nom_complet}</p>
                     <p className="text-gray-400 text-xs">{l.telephone} · ⭐ {Number(l.note_moyenne || 0).toFixed(1)} · {l.total_livraisons} livraisons</p>
+                    {l.zone_couverte && (
+                      <p className="text-gray-400 text-[10px] mt-0.5">📍 {l.zone_couverte}</p>
+                    )}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${l.statut === 'hors_ligne' ? 'bg-gray-100 text-gray-500' : 'bg-green-50 text-green-600'}`}>
