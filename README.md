@@ -186,14 +186,12 @@ Documentation interactive complète : `http://localhost:8001/docs` (Swagger).
 
 ---
 
-## 🌿 Branches & collaborateurs
+## 🌿 Branches
 
-| Branche   | Collaborateur |
-|-----------|---------------|
-| `main`    | Branche principale — source de vérité, déploiement auto |
-| `anagu`   | Yves ANAGUE |
-| `titus`   | Titus |
-| `dev_back`| Dev back |
+- `main` — branche principale (source de vérité, déploiement auto)
+- `anagu` — branche de développement
+- `titus` — branche collaborateur
+- `dev_back` — branche collaborateur
 
 > Workflow : chacun travaille sur sa branche → merge dans `main` après revue.
 > Ne jamais pousser `.env` ni `*.sqlite3` (gitignorés) — partager la base
