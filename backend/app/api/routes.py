@@ -1437,8 +1437,8 @@ def admin_stats_revenus(db: Session = Depends(get_db), user=Depends(get_current_
 @admin_router.get("/monitoring")
 def admin_monitoring(db: Session = Depends(get_db), user=Depends(get_current_staff)):
     """Dashboard de monitoring : stats globales, utilisateurs par plateforme, activité récente"""
-    from datetime import timedelta
-    now = datetime.utcnow()
+    from datetime import timedelta, timezone
+    now = datetime.now(timezone.utc)
     today = now.date()
     seuil_actif = now - timedelta(hours=24)
     seuil_en_ligne = now - timedelta(minutes=30)
@@ -1574,8 +1574,8 @@ def admin_monitoring_users(
     user=Depends(get_current_staff)
 ):
     """Liste détaillée des utilisateurs avec filtres plateforme/rôle/en ligne"""
-    from datetime import timedelta
-    seuil_en_ligne = datetime.utcnow() - timedelta(minutes=30)
+    from datetime import timedelta, timezone
+    seuil_en_ligne = datetime.now(timezone.utc) - timedelta(minutes=30)
 
     if user.role == "agent" and role in ("admin", "super_admin", "agent"):
         raise HTTPException(403, "Accès réservé aux administrateurs")
