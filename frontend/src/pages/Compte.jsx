@@ -699,11 +699,7 @@ export function MesAdresses() {
               placeholder="Quartier" value={form.quartier} onChange={e => setForm({...form, quartier: e.target.value})}/>
             <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]"
               placeholder="Ville" value={form.ville} onChange={e => setForm({...form, ville: e.target.value})}/>
-            <BoutonGPS onCoords={c => {
-              // Normalise la ville pour matcher les options de livraison
-              const ville = c.ville && /douala/i.test(c.ville) ? 'Douala' : 'Yaoundé'
-              setForm(f => ({ ...f, ...c, ville }))
-            }}/>
+            <BoutonGPS onCoords={c => setForm(f => ({ ...f, ...c }))}/>
             <div className="flex gap-2">
               <button onClick={ajouter} className="flex-1 bg-[#0D2137] text-white font-bold py-2.5 rounded-xl text-sm hover:bg-amber-400 hover:text-gray-900 transition-all">Ajouter</button>
               <button onClick={() => setShowForm(false)} className="flex-1 border border-gray-200 text-gray-500 font-medium py-2.5 rounded-xl text-sm">Annuler</button>

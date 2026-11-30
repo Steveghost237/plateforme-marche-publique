@@ -23,11 +23,14 @@ export default function BoutonGPS({ onCoords }) {
           )
           const data = await resp.json()
           const addr = data?.address || {}
-          const quartier = addr.suburb || addr.neighbourhood || addr.village || addr.quarter || ''
-          const ville = addr.city || addr.town || addr.municipality || addr.state || 'Yaoundé'
+          // Quartier : fallback sur "Ma position" si Nominatim ne trouve pas de nom
+          const quartier = addr.suburb || addr.neighbourhood || addr.village || addr.quarter
+                        || addr.road || addr.residential || addr.hamlet || 'Ma position'
+          // Ville : on garde la vraie valeur retournée, sans normalisation
+          const ville = addr.city || addr.town || addr.municipality || addr.state || addr.country || ''
           onCoords({ latitude, longitude, quartier, ville })
           setCaptured(true); setLoading(false)
-          toast.success(`Position enregistrée — ${quartier || ville}`)
+          toast.success(`Position enregistrée — ${quartier}, ${ville}`)
         } catch {
           // Si geocoding échoue, on garde les coordonnées brutes
           onCoords({ latitude, longitude })

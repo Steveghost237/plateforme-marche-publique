@@ -683,14 +683,8 @@ export function Checkout() {
                 <div className="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50">
                   <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]" placeholder="Libellé (ex: Domicile)" value={newAdr.libelle} onChange={e => setNewAdr({...newAdr, libelle: e.target.value})}/>
                   <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]" placeholder="Quartier *" required value={newAdr.quartier} onChange={e => setNewAdr({...newAdr, quartier: e.target.value})}/>
-                  <select className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]" value={newAdr.ville} onChange={e => setNewAdr({...newAdr, ville: e.target.value})}>
-                    <option>Yaoundé</option><option>Douala</option>
-                  </select>
-                  <BoutonGPS onCoords={c => {
-                    // Normalise la ville pour matcher le select (Yaoundé/Douala uniquement)
-                    const ville = c.ville && /douala/i.test(c.ville) ? 'Douala' : 'Yaoundé'
-                    setNewAdr(n => ({ ...n, ...c, ville }))
-                  }}/>
+                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]" placeholder="Ville" value={newAdr.ville} onChange={e => setNewAdr({...newAdr, ville: e.target.value})}/>
+                  <BoutonGPS onCoords={c => setNewAdr(n => ({ ...n, ...c }))}/>
                   <div className="flex gap-2">
                     <button onClick={addAdresse} disabled={!newAdr.quartier} className="flex-1 bg-[#0D2137] text-white text-sm py-2 rounded-xl font-semibold hover:bg-amber-400 hover:text-gray-900 transition-all disabled:opacity-40">Ajouter</button>
                     <button onClick={() => setShowNewAdr(false)} className="flex-1 border border-gray-200 text-gray-500 text-sm py-2 rounded-xl font-medium">Annuler</button>
