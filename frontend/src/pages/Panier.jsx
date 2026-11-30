@@ -455,6 +455,7 @@ export function Checkout() {
       } else if (sel.mode === 'mtn_mobile_money' || sel.mode === 'orange_money') {
         const { data: momoRes } = await api.post(`/commandes/${cmd.id}/initier-paiement`, {
           telephone_paiement: sel.tel || user?.telephone,
+          callback_url: `${window.location.origin}/commande/succes?cmd=${cmd.id}&mode=momo`,
         })
         if (momoRes.simulation) {
           await api.post(`/commandes/${cmd.id}/payer`)
