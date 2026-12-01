@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Package, Users, Bike, TrendingUp, ShoppingBag, CheckCircle, XCircle, Clock, LogOut, Lightbulb, DollarSign, Truck, Camera, Activity, RefreshCw, ArrowUpRight, AlertCircle, UserCog, ShieldCheck, Store } from 'lucide-react'
+import { LayoutDashboard, Package, Users, Bike, TrendingUp, ShoppingBag, CheckCircle, XCircle, Clock, LogOut, Lightbulb, DollarSign, Truck, Camera, Activity, RefreshCw, ArrowUpRight, AlertCircle, UserCog, ShieldCheck, Store, ChevronLeft, ChevronRight, Menu } from 'lucide-react'
 import api from '../utils/api'
 import { useAuth } from '../store'
 import BoutonLangue from '../components/common/BoutonLangue'
@@ -28,6 +28,7 @@ export function AdminLayout({ children, title }) {
   const { pathname } = useLocation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [collapsed, setCollapsed] = useState(false)
 
   const isAdmin = ['admin','super_admin'].includes(user?.role)
 
@@ -46,52 +47,61 @@ export function AdminLayout({ children, title }) {
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <aside className="w-56 bg-navy min-h-screen shrink-0 flex flex-col">
-        <div className="p-5 border-b border-white/10">
-          <div className="font-serif text-white text-lg font-bold">MARCHÉ·CM</div>
-          <div className="text-amber text-xs font-semibold">{user?.role === 'agent' ? 'Espace Agent' : 'Administration'}</div>
+      <aside
+        className={`${collapsed ? 'w-16' : 'w-56'} bg-navy min-h-screen shrink-0 flex flex-col transition-all duration-300`}
+        onMouseEnter={() => setCollapsed(false)}
+        onMouseLeave={() => setCollapsed(true)}
+      >
+        <div className="p-5 border-b border-white/10 flex items-center justify-between">
+          {!collapsed && (
+            <div>
+              <div className="font-serif text-white text-lg font-bold">MARCHÉ·CM</div>
+              <div className="text-amber text-xs font-semibold">{user?.role === 'agent' ? 'Espace Agent' : 'Administration'}</div>
+            </div>
+          )}
+          <button onClick={() => setCollapsed(!collapsed)} className="text-white/60 hover:text-white p-1 rounded hover:bg-white/10 transition-colors">
+            {collapsed ? <Menu size={20}/> : <ChevronLeft size={20}/>}
+          </button>
         </div>
-        <nav className="p-3 flex-1 space-y-1">
+        <nav className={`p-3 flex-1 space-y-1 ${collapsed ? 'items-center' : ''}`}>
           {menu.map((m, i) => {
             const isActive = pathname === m.to || (m.to !== '/admin' && pathname.startsWith(m.to))
             const prevGroup = i > 0 ? menu[i-1].group : m.group
             const showSep   = i > 0 && m.group !== prevGroup
             return (
               <div key={m.to}>
-                {showSep && (
+                {showSep && !collapsed && (
                   <div className="pt-2 pb-1 px-3">
                     <p className="text-white/25 text-[9px] font-bold uppercase tracking-widest">{GROUP_LABEL[m.group] || m.group}</p>
                   </div>
                 )}
                 <Link to={m.to}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-colors
-                    ${isActive ? 'bg-white/15 text-white font-semibold' : 'text-white/60 hover:text-white hover:bg-white/10'}`}>
+                    ${isActive ? 'bg-white/15 text-white font-semibold' : 'text-white/60 hover:text-white hover:bg-white/10'}
+                    ${collapsed ? 'justify-center p-2.5' : ''}`}>
                   {m.icon}
-                  <span className="flex-1">{m.label}</span>
-                  {m.badge === 'live' ? (
+                  {!collapsed && <span className="flex-1">{m.label}</span>}
+                  {m.badge === 'live' && !collapsed ? (
                     <span className="flex items-center gap-1 text-[9px] font-bold bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded-full">
                       <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"/>live
                     </span>
-                  ) : m.badge && <span className="text-[9px] font-bold bg-amber-400 text-gray-900 px-1.5 py-0.5 rounded-full">{m.badge}</span>}
+                  ) : m.badge && !collapsed && <span className="text-[9px] font-bold bg-amber-400 text-gray-900 px-1.5 py-0.5 rounded-full">{m.badge}</span>}
                 </Link>
               </div>
             )
           })}
         </nav>
-        <div className="p-3 border-t border-white/10">
-          <div className="flex items-center gap-2 px-3 py-2 text-white/60">
-            <AvatarUpload size="xs"/>
-            <div className="flex-1 min-w-0">
+        <div className={`p-3 border-t border-white/10 ${collapsed ? 'flex-col items-center' : ''}`}>
+          <AvatarUpload size="xs"/>
+          {!collapsed && (
+            <div className="flex-1 min-w-0 mt-2">
               <p className="text-white text-xs font-medium truncate">{user?.nom_complet}</p>
               <p className="text-white/40 text-[10px]">{user?.role}</p>
             </div>
-          </div>
-          <div className="flex items-center justify-between px-3 mt-1">
-            <BoutonLangue/>
-          </div>
+          )}
           <button onClick={() => { logout(); navigate('/') }}
-            className="flex items-center gap-2 px-3 py-2 text-white/40 hover:text-white text-xs w-full transition-colors mt-1">
-            <LogOut size={14}/> Déconnexion
+            className={`flex items-center gap-2 text-white/40 hover:text-white text-xs transition-colors mt-1 ${collapsed ? 'justify-center p-2' : 'px-3 py-2 w-full'}`}>
+            <LogOut size={14}/>{!collapsed && ' Déconnexion'}
           </button>
         </div>
       </aside>
