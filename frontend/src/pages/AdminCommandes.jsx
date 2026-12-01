@@ -92,6 +92,15 @@ export default function AdminCommandes() {
     : commandes
 
   const assignerLivreur = async (cmdId, livreurId) => {
+    const livreur = livreurs.find(l => l.id === livreurId)
+    const ok = await confirm({
+      title: 'Assigner un livreur',
+      message: `Confirmer l'assignation de ${livreur?.nom_complet || 'ce livreur'} à la commande ?`,
+      confirmText: 'Assigner',
+      cancelText: 'Annuler',
+      type: 'warning'
+    })
+    if (!ok) return
     try {
       await api.put(`/admin/commandes/${cmdId}/assigner/${livreurId}`)
       setModal(null)
