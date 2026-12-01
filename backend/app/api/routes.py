@@ -1238,16 +1238,9 @@ def admin_livreurs(q: str = None, db: Session = Depends(get_db), user=Depends(ge
         .join(Utilisateur, Livreur.utilisateur_id == Utilisateur.id) \
         .filter(Utilisateur.deleted_at.is_(None))
     if user.role == "agent":
-        # Livreurs ayant traité une commande du marché de l'agent
-        count = db.query(func.count(Commande.livreur_id.distinct())).filter(
-            Commande.point_achat_id == user.point_achat_id,
-            Commande.livreur_id.isnot(None)
-        ).scalar() or 0
-        if count > 0:
-            sub = db.query(Commande.livreur_id).filter(Commande.point_achat_id == user.point_achat_id,
-                                                     Commande.livreur_id.isnot(None)).subquery()
-            query = query.filter(Livreur.id.in_(sub))
-        # Sinon pas de filtre — l'agent voit tous les livreurs
+        # Agent : tous les livreurs vérifiés sont assignables sur son marché
+        # (suppression du filtre qui limitait aux livreurs ayant déjà traité une commande)
+        pass
     if q:
         like = f"%{q}%"
         query = query.filter(or_(Utilisateur.nom_complet.ilike(like),
