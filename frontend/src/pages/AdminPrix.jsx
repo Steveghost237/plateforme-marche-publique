@@ -289,95 +289,99 @@ export default function AdminPrix() {
 
         {/* Tableau */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <div className="grid grid-cols-12 gap-2 px-4 py-2.5 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wide">
-            <div className="col-span-4">Produit</div>
-            <div className="col-span-2 text-center">Section</div>
-            <div className="col-span-2 text-right">Prix de base</div>
-            <div className="col-span-2 text-right">Prix max</div>
-            <div className="col-span-1 text-center">Actif</div>
-            <div className="col-span-1 text-right">Actions</div>
-          </div>
+          <div className="overflow-x-auto">
+            <div className="min-w-[600px]">
+              <div className="grid grid-cols-12 gap-2 px-4 py-2.5 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wide">
+                <div className="col-span-4">Produit</div>
+                <div className="col-span-2 text-center">Section</div>
+                <div className="col-span-2 text-right">Prix de base</div>
+                <div className="col-span-2 text-right">Prix max</div>
+                <div className="col-span-1 text-center">Actif</div>
+                <div className="col-span-1 text-right">Actions</div>
+              </div>
 
-          {loading ? (
-            <div className="space-y-0">
-              {[...Array(8)].map((_,i) => (
-                <div key={i} className="h-12 animate-pulse border-b border-gray-50 bg-gray-50"/>
-              ))}
-            </div>
-          ) : produits.length === 0 ? (
-            <div className="text-center py-16 text-gray-400">Aucun produit trouvé</div>
-          ) : (
-            <div>
-              {produits.map(p => (
-                  <div key={p.id}
-                    className={`grid grid-cols-12 gap-2 px-4 py-3 border-b border-gray-50 items-center text-sm hover:bg-gray-50/70 transition-colors ${!p.est_actif ? 'opacity-50' : ''}`}>
+              {loading ? (
+                <div className="space-y-0">
+                  {[...Array(8)].map((_,i) => (
+                    <div key={i} className="h-12 animate-pulse border-b border-gray-50 bg-gray-50"/>
+                  ))}
+                </div>
+              ) : produits.length === 0 ? (
+                <div className="text-center py-16 text-gray-400">Aucun produit trouvé</div>
+              ) : (
+                <div>
+                  {produits.map(p => (
+                    <div key={p.id}
+                      className={`grid grid-cols-12 gap-2 px-4 py-3 border-b border-gray-50 items-center text-sm hover:bg-gray-50/70 transition-colors ${!p.est_actif ? 'opacity-50' : ''}`}>
 
-                    {/* Nom */}
-                    <div className="col-span-4 flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 bg-gray-100 rounded-lg overflow-hidden shrink-0">
-                        {p.image_url && <img src={getImageUrl(p.image_url)} alt={p.nom} className="w-full h-full object-cover"/>}
+                      {/* Nom */}
+                      <div className="col-span-4 flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 bg-gray-100 rounded-lg overflow-hidden shrink-0">
+                          {p.image_url && <img src={getImageUrl(p.image_url)} alt={p.nom} className="w-full h-full object-cover"/>}
+                        </div>
+                        <span className="font-medium text-[#0D2137] truncate text-xs">{p.nom}</span>
+                        {p.est_menu && <span className="text-[9px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded shrink-0">MENU</span>}
                       </div>
-                      <span className="font-medium text-[#0D2137] truncate text-xs">{p.nom}</span>
-                      {p.est_menu && <span className="text-[9px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded shrink-0">MENU</span>}
-                    </div>
 
-                    {/* Section */}
-                    <div className="col-span-2 text-center">
-                      <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{p.section_code}</span>
-                    </div>
+                      {/* Section */}
+                      <div className="col-span-2 text-center">
+                        <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{p.section_code}</span>
+                      </div>
 
-                    {/* Prix de base */}
-                    <div className="col-span-2 text-right">
-                      <span className="font-bold text-amber-600 text-sm" title={p.est_menu ? 'Calculé : Σ prix défaut des ingrédients' : ''}>
-                        {(p.prix_base_fcfa||0).toLocaleString()} F
-                      </span>
-                      {p.est_menu && <span className="text-[9px] text-purple-400 ml-1">auto</span>}
-                    </div>
+                      {/* Prix de base */}
+                      <div className="col-span-2 text-right">
+                        <span className="font-bold text-amber-600 text-sm" title={p.est_menu ? 'Calculé : Σ prix défaut des ingrédients' : ''}>
+                          {(p.prix_base_fcfa||0).toLocaleString()} F
+                        </span>
+                        {p.est_menu && <span className="text-[9px] text-purple-400 ml-1">auto</span>}
+                      </div>
 
-                    {/* Prix max */}
-                    <div className="col-span-2 text-right">
-                      <span className="text-xs text-gray-400" title={p.est_menu ? 'Calculé : Σ prix max des ingrédients' : ''}>
-                        {p.prix_max_fcfa ? p.prix_max_fcfa.toLocaleString() + ' F' : '—'}
-                      </span>
-                      {p.est_menu && p.prix_max_fcfa && <span className="text-[9px] text-purple-400 ml-1">auto</span>}
-                    </div>
+                      {/* Prix max */}
+                      <div className="col-span-2 text-right">
+                        <span className="text-xs text-gray-400" title={p.est_menu ? 'Calculé : Σ prix max des ingrédients' : ''}>
+                          {p.prix_max_fcfa ? p.prix_max_fcfa.toLocaleString() + ' F' : '—'}
+                        </span>
+                        {p.est_menu && p.prix_max_fcfa && <span className="text-[9px] text-purple-400 ml-1">auto</span>}
+                      </div>
 
-                    {/* Actif */}
-                    <div className="col-span-1 flex justify-center">
-                      <button onClick={() => toggleActif(p)}
-                        title={p.est_actif ? 'Actif — cliquer pour désactiver' : 'Inactif — cliquer pour activer'}
-                        className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors ${p.est_actif ? 'bg-green-400 hover:bg-green-500' : 'bg-gray-300 hover:bg-gray-400'}`}>
-                        {p.est_actif
-                          ? <Check size={11} className="text-white"/>
-                          : <X size={11} className="text-white"/>}
-                      </button>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="col-span-1 flex items-center justify-end gap-1">
-                      {p.est_menu && (
-                        <button onClick={() => openIngredients(p)} title="Gérer les ingrédients du menu"
-                          className="w-7 h-7 bg-purple-50 hover:bg-purple-100 text-purple-500 rounded-lg flex items-center justify-center transition-colors">
-                          <UtensilsCrossed size={11}/>
+                      {/* Actif */}
+                      <div className="col-span-1 flex justify-center">
+                        <button onClick={() => toggleActif(p)}
+                          title={p.est_actif ? 'Actif — cliquer pour désactiver' : 'Inactif — cliquer pour activer'}
+                          className={`w-5 h-5 rounded-full flex items-center justify-center transition-colors ${p.est_actif ? 'bg-green-400 hover:bg-green-500' : 'bg-gray-300 hover:bg-gray-400'}`}>
+                          {p.est_actif
+                            ? <Check size={11} className="text-white"/>
+                            : <X size={11} className="text-white"/>}
                         </button>
-                      )}
-                      <button onClick={() => openEdit(p)} title="Modifier le produit"
-                        className="w-7 h-7 bg-blue-50 hover:bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center transition-colors">
-                        <Edit2 size={11}/>
-                      </button>
-                      <button onClick={() => loadHistorique(p)} title="Historique des prix"
-                        className="w-7 h-7 bg-gray-100 hover:bg-gray-200 text-gray-500 rounded-lg flex items-center justify-center transition-colors">
-                        <BarChart2 size={11}/>
-                      </button>
-                      <button onClick={() => deleteProduit(p)} title="Supprimer"
-                        className="w-7 h-7 bg-red-50 hover:bg-red-100 text-red-400 rounded-lg flex items-center justify-center transition-colors">
-                        <Trash2 size={11}/>
-                      </button>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="col-span-1 flex items-center justify-end gap-1">
+                        {p.est_menu && (
+                          <button onClick={() => openIngredients(p)} title="Gérer les ingrédients du menu"
+                            className="w-7 h-7 bg-purple-50 hover:bg-purple-100 text-purple-500 rounded-lg flex items-center justify-center transition-colors">
+                            <UtensilsCrossed size={11}/>
+                          </button>
+                        )}
+                        <button onClick={() => openEdit(p)} title="Modifier le produit"
+                          className="w-7 h-7 bg-blue-50 hover:bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center transition-colors">
+                          <Edit2 size={11}/>
+                        </button>
+                        <button onClick={() => loadHistorique(p)} title="Historique des prix"
+                          className="w-7 h-7 bg-gray-100 hover:bg-gray-200 text-gray-500 rounded-lg flex items-center justify-center transition-colors">
+                          <BarChart2 size={11}/>
+                        </button>
+                        <button onClick={() => deleteProduit(p)} title="Supprimer"
+                          className="w-7 h-7 bg-red-50 hover:bg-red-100 text-red-400 rounded-lg flex items-center justify-center transition-colors">
+                          <Trash2 size={11}/>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-              ))}
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* Pagination */}
