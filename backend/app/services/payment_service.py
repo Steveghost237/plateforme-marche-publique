@@ -637,3 +637,174 @@ async def capturer_paiement_paypal(order_id: str) -> dict:
             return {"success": False, "error": str(data)}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+# ══════════════════════════════════════════════════════════
+# SASPAY — Mobile Money & cartes (multi-pays africains)
+# ══════════════════════════════════════════════════════════
+
+SASPAY_API_KEY = os.environ.get("SASPAY_API_KEY", "")
+SASPAY_BASE = "https://api.saspay.me/api/v1"
+
+
+def saspay_actif() -> bool:
+    return bool(SASPAY_API_KEY)
+
+
+def _saspay_headers(idempotency_key: Optional[str] = None):
+    headers = {
+        "Authorization": f"Bearer {SASPAY_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
+    return headers
+
+
+def _detect_network_saspay(telephone: str, operator: Optional[str] = None) -> str:
+    """Détecte le réseau SaasPay pour le Cameroun.
+    MTN CM : 67x, 650-654, 680-684 ; Orange CM : 69x, 655-659, 685-689."""
+    if operator == "mtn":
+        return "mtn_cm"
+    if operator == "orange":
+        return "orange_cm"
+    digits = telephone.lstrip("+").replace(" ", "")
+    if digits.startswith("237"):
+        digits = digits[3:]
+    if len(digits) < 2:
+        return "mtn_cm"
+    prefix2 = digits[:2]
+    prefix3 = digits[:3]
+    if prefix2 == "67" or prefix3 in ("650", "651", "652", "653", "654",
+                                       "680", "681", "682", "683", "684"):
+        return "mtn_cm"
+    if prefix2 == "69" or prefix3 in ("655", "656", "657", "658", "659",
+                                       "685", "686", "687", "688", "689"):
+        return "orange_cm"
+    return "mtn_cm"
+
+
+def _saspay_phone(telephone: str) -> str:
+    """Normalise au format E.164 (+237XXXXXXXXX)."""
+    digits = "".join(c for c in telephone if c.isdigit())
+    if digits.startswith("237"):
+        return "+" + digits
+    if digits.startswith("6"):
+        return "+237" + digits
+    return "+" + digits
+
+
+async def initier_paiement_saspay(
+    montant_fcfa: int,
+    telephone: str,
+    reference: str,
+    description: str = "Commande ComeBuy",
+    email: Optional[str] = None,
+    nom_complet: Optional[str] = None,
+    operator: Optional[str] = None,
+) -> dict:
+    """Déclenche un push USSD via SaasPay POST /payments/softpay/.
+    Le client reçoit une demande de paiement sur son téléphone et confirme
+    avec son code PIN. Si checkout_url est retourné (certains réseaux),
+    il faut rediriger le client vers cette page."""
+    if not SASPAY_API_KEY:
+        print(f"[SASPAY SIMULATION] {reference} -> {montant_fcfa} FCFA pour {telephone}")
+        return {
+            "success": True,
+            "simulation": True,
+            "reference": reference,
+            "transaction_ref": reference,
+            "message": "Paiement simulé (pas de clé SaasPay configurée)",
+        }
+
+    tel = _saspay_phone(telephone)
+    network = _detect_network_saspay(tel, operator)
+
+    prenom, nom = "", ""
+    if nom_complet:
+        parties = nom_complet.strip().split()
+        prenom = parties[0] if parties else ""
+        nom = " ".join(parties[1:]) if len(parties) > 1 else prenom
+
+    payload = {
+        "amount": f"{montant_fcfa}.00",
+        "currency": "XAF",
+        "country": "CM",
+        "network": network,
+        "description": description,
+        "customer": {
+            "email": email or f"client-{reference}@comebuy.cm",
+            "first_name": prenom or "Client",
+            "last_name": nom or "ComeBuy",
+            "phone": tel,
+        },
+        "metadata": {"reference_commande": reference},
+    }
+
+    idem_key = f"pay-{reference}"
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                f"{SASPAY_BASE}/payments/softpay/",
+                json=payload,
+                headers=_saspay_headers(idem_key),
+            )
+            try:
+                data = resp.json()
+            except Exception:
+                data = {}
+            print(f"[SASPAY SOFTPAY] ref={reference} tel={tel} network={network} -> HTTP {resp.status_code}: {data}")
+
+            body = data.get("data") or data
+            payment_id = body.get("id") or body.get("payment_id") or reference
+            checkout_url = body.get("checkout_url") or ""
+
+            if resp.status_code in (200, 201, 202) and data.get("success", True):
+                return {
+                    "success": True,
+                    "transaction_ref": payment_id,
+                    "status": (body.get("status") or "PENDING").lower(),
+                    "network": network,
+                    "checkout_url": checkout_url,
+                    "message": (
+                        "Redirection vers la page de paiement SaasPay."
+                        if checkout_url else
+                        f"Demande de paiement envoyée au {tel}. Confirmez avec votre code PIN."
+                    ),
+                }
+            err = (data.get("error") or {}).get("message") if isinstance(data.get("error"), dict) else None
+            return {
+                "success": False,
+                "error": err or data.get("message") or f"Erreur SaasPay (HTTP {resp.status_code})",
+                "details": data,
+            }
+    except Exception as e:
+        print(f"[SASPAY ERROR] {e}")
+        return {"success": False, "error": str(e)}
+
+
+async def verifier_paiement_saspay(payment_id: str) -> dict:
+    """Vérifie le statut d'un paiement SaasPay. Seul SUCCESS autorise la livraison."""
+    if not SASPAY_API_KEY:
+        return {"success": True, "simulation": True, "status": "success"}
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(
+                f"{SASPAY_BASE}/payments/{payment_id}/verify/",
+                headers=_saspay_headers(),
+            )
+            try:
+                data = resp.json()
+            except Exception:
+                data = {}
+            body = data.get("data") or data
+            if resp.status_code == 200:
+                return {
+                    "success": True,
+                    "status": (body.get("status") or "").lower(),
+                    "net_amount": body.get("net_amount"),
+                    "currency": body.get("currency"),
+                }
+            return {"success": False, "error": data.get("detail", "Paiement introuvable")}
+    except Exception as e:
+        return {"success": False, "error": str(e)}

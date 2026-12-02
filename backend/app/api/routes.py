@@ -526,7 +526,10 @@ async def initier_paiement_momo(cmd_id: UUID, body: dict = None, db: Session = D
     cmd = db.query(Commande).filter(Commande.id == cmd_id, Commande.client_id == user.id).first()
     if not cmd: raise HTTPException(404)
     if cmd.statut not in ("en_attente_paiement", "brouillon"): raise HTTPException(400, "Commande déjà payée ou annulée")
-    from app.services.payment_service import initier_paiement, initier_paiement_campay, campay_actif
+    from app.services.payment_service import (
+        initier_paiement, initier_paiement_campay, campay_actif,
+        initier_paiement_saspay, saspay_actif,
+    )
     telephone = body.get("telephone_paiement") or user.telephone
     # Déterminer l'opérateur depuis le mode de paiement (champ sur Paiement)
     pmt_row = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
@@ -537,7 +540,18 @@ async def initier_paiement_momo(cmd_id: UUID, body: dict = None, db: Session = D
     elif "orange" in mp:
         op_hint = "orange"
 
-    if campay_actif():
+    # Cascade de providers : SaasPay > Campay > NotchPay
+    if saspay_actif():
+        result = await initier_paiement_saspay(
+            montant_fcfa=cmd.total_fcfa,
+            telephone=telephone,
+            reference=cmd.numero,
+            description=f"Commande {cmd.numero} — ComeBuy",
+            email=user.email,
+            nom_complet=getattr(user, "nom_complet", None) or getattr(user, "nom", None),
+            operator=op_hint,
+        )
+    elif campay_actif():
         result = await initier_paiement_campay(
             montant_fcfa=cmd.total_fcfa,
             telephone=telephone,
@@ -577,11 +591,21 @@ async def statut_paiement_momo(cmd_id: UUID, db: Session = Depends(get_db), user
     pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
     if not pmt or not pmt.reference_externe:
         raise HTTPException(400, "Aucun paiement MoMo initié")
-    from app.services.payment_service import verifier_paiement, verifier_paiement_campay, campay_actif
-    if campay_actif():
-        result = await verifier_paiement_campay(pmt.reference_externe)
+    from app.services.payment_service import (
+        verifier_paiement, verifier_paiement_campay, campay_actif,
+        verifier_paiement_saspay, saspay_actif,
+    )
+    # Même cascade que l'initiation : SaasPay > Campay > NotchPay.
+    # Les références NotchPay commencent par "trx" : si le paiement a été initié
+    # avant l'activation de SaasPay, on vérifie directement chez le bon provider.
+    ref = pmt.reference_externe or ""
+    est_ref_notchpay = ref.startswith("trx")
+    if saspay_actif() and not est_ref_notchpay:
+        result = await verifier_paiement_saspay(ref)
+    elif campay_actif():
+        result = await verifier_paiement_campay(ref)
     else:
-        result = await verifier_paiement(pmt.reference_externe)
+        result = await verifier_paiement(ref)
     status = (result.get("status") or "").lower()
     # NotchPay statuts : pending, processing, complete, failed, canceled
     if result.get("success") and (status in ("complete", "completed", "success", "successful") or result.get("simulation")):
