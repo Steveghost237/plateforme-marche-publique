@@ -772,7 +772,17 @@ async def initier_paiement_saspay(
                         f"Demande de paiement envoyée au {tel}. Confirmez avec votre code PIN."
                     ),
                 }
-            err = (data.get("error") or {}).get("message") if isinstance(data.get("error"), dict) else None
+            # Format erreurs SaaSPay : {"error": {"champ": ["msg1", ...]}, "code": 400}
+            err = None
+            err_data = data.get("error")
+            if isinstance(err_data, dict):
+                msgs = []
+                for champ, liste in err_data.items():
+                    if isinstance(liste, list):
+                        msgs.extend(str(m) for m in liste)
+                    elif isinstance(liste, str):
+                        msgs.append(liste)
+                err = " ".join(msgs) or err_data.get("message")
             return {
                 "success": False,
                 "error": err or data.get("message") or f"Erreur SaasPay (HTTP {resp.status_code})",

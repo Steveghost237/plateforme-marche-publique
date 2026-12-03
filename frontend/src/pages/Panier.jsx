@@ -778,6 +778,12 @@ export function Checkout() {
                   <label className="text-xs font-bold text-gray-500 mb-1.5 block">{t('payment_phone_label')}</label>
                   <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]"
                     placeholder={t('payment_phone_placeholder')} value={sel.tel} onChange={e => setSel(s => ({...s, tel: e.target.value}))}/>
+                  {total < 200 && (
+                    <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700 leading-relaxed">
+                      ⚠️ <strong>Montant minimum Mobile Money : 200 F.</strong> Votre total est de {total.toLocaleString()} F —
+                      ajoutez des articles, ou choisissez le paiement en espèces à la livraison.
+                    </div>
+                  )}
                 </div>
               )}
               {sel.mode === 'stripe' && (
