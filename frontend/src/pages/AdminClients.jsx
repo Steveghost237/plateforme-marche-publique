@@ -30,6 +30,8 @@ export default function AdminClients() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState(null)
+  const [fidelite, setFidelite] = useState(null)
+  const [fidLoading, setFidLoading] = useState(false)
   const [erreur, setErreur] = useState('')
 
   const fetchClients = () => {
@@ -50,6 +52,18 @@ export default function AdminClients() {
   const filtered = data.users
 
   const { confirm, ConfirmDialog } = useConfirm()
+
+  const ouvrirDetail = (u) => {
+    setDetail(u)
+    setFidelite(null)
+    if (u.role === 'client') {
+      setFidLoading(true)
+      api.get(`/admin/utilisateurs/${u.id}/fidelite`)
+        .then(r => setFidelite(r.data))
+        .catch(() => setFidelite(null))
+        .finally(() => setFidLoading(false))
+    }
+  }
 
   const toggleStatut = async (userId, currentStatut) => {
     const newStatut = currentStatut === 'actif' ? 'suspendu' : 'actif'
@@ -163,7 +177,7 @@ export default function AdminClients() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => setDetail(u)}
+                      <button onClick={() => ouvrirDetail(u)}
                         className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-navy transition-colors" title="Détails">
                         <Eye size={15} />
                       </button>
@@ -202,7 +216,7 @@ export default function AdminClients() {
       {/* ── MODAL DÉTAIL ─────────── */}
       {detail && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b border-gray-100">
               <h2 className="font-serif text-navy text-xl">Profil Client</h2>
               <button onClick={() => setDetail(null)} className="p-1 rounded-lg hover:bg-gray-100"><X size={18} /></button>
@@ -248,6 +262,70 @@ export default function AdminClients() {
                   </div>
                 </div>
               </div>
+
+              {/* Fidélité client */}
+              {detail.role === 'client' && (
+                <div className="mb-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm">⭐</span>
+                    <h4 className="font-bold text-navy text-sm">Programme fidélité</h4>
+                  </div>
+                  {fidLoading ? (
+                    <div className="text-center py-3 text-xs text-gray-400">Chargement…</div>
+                  ) : fidelite ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-100 rounded-xl">
+                        <div className="flex-1">
+                          <div className="text-amber-600 text-xs">Solde</div>
+                          <div className="font-bold text-navy text-sm">{(fidelite.points_actuels || 0).toLocaleString()} pts
+                            <span className="ml-2 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full bg-white border border-amber-200 text-amber-600">{fidelite.niveau}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-amber-600 text-xs">Total cumulé</div>
+                          <div className="font-medium text-gray-500 text-xs">{(fidelite.points_totaux || 0).toLocaleString()} pts</div>
+                        </div>
+                      </div>
+                      {fidelite.avantages?.length > 0 && (
+                        <div className="p-3 bg-gray-50 rounded-xl">
+                          <div className="text-gray-400 text-xs font-bold mb-1.5">Avantages ({fidelite.avantages.length})</div>
+                          <div className="space-y-1 max-h-28 overflow-y-auto">
+                            {fidelite.avantages.map((av, i) => (
+                              <div key={i} className="flex justify-between items-center text-xs">
+                                <span className="text-gray-600 truncate flex-1">🎁 {av.nom}
+                                  {av.commande_numero && <span className="text-gray-400"> → {av.commande_numero}</span>}
+                                </span>
+                                <span className={`ml-2 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold
+                                  ${av.statut === 'active' ? 'bg-green-100 text-green-700' :
+                                    av.statut === 'utilisee' ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-500'}`}>
+                                  {av.statut === 'active' ? 'actif' : av.statut === 'utilisee' ? 'utilisé' : 'expiré'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {fidelite.transactions?.length > 0 && (
+                        <div className="p-3 bg-gray-50 rounded-xl">
+                          <div className="text-gray-400 text-xs font-bold mb-1.5">Dernières transactions</div>
+                          <div className="space-y-1 max-h-28 overflow-y-auto">
+                            {fidelite.transactions.map((t, i) => (
+                              <div key={i} className="flex justify-between text-xs">
+                                <span className="text-gray-600 truncate flex-1">{t.description || t.type}</span>
+                                <span className={`ml-2 shrink-0 font-semibold ${t.points >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                  {t.points >= 0 ? '+' : ''}{t.points}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center py-2 text-xs text-gray-400">Aucune donnée fidélité</div>
+                  )}
+                </div>
+              )}
 
               {/* Actions */}
               <button onClick={() => { toggleStatut(detail.id, detail.statut); setDetail(null) }}

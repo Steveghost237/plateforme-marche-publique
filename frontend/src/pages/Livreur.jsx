@@ -536,6 +536,14 @@ export function LiveurDashboard() {
               <div className="border-t border-gray-100 pt-3 space-y-1.5">
                 <div className="flex justify-between text-xs text-gray-500"><span>Sous-total produits</span><span>{(detail.sous_total_fcfa || 0).toLocaleString()} F</span></div>
                 <div className="flex justify-between text-xs text-gray-500"><span>Frais de livraison</span><span>{(detail.frais_livraison || 0).toLocaleString()} F</span></div>
+                {detail.avantage && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700">
+                    🎁 <strong>Avantage fidélité client :</strong> {detail.avantage.libelle}
+                    {detail.avantage.type === 'livraison' && " — la livraison est offerte par ComeBuy, ne rien réclamer au client"}
+                    {detail.avantage.type === 'reduction_pct' && ` de ${detail.avantage.valeur}%`}
+                    {detail.avantage.type === 'produit' && ` (−${(detail.avantage.valeur || 0).toLocaleString()} F)`}
+                  </div>
+                )}
                 <div className="flex justify-between font-bold text-navy text-sm pt-1 border-t border-gray-100"><span>Total encaissé</span><span className="text-amber-500">{(detail.total_fcfa || 0).toLocaleString()} F</span></div>
                 <div className="flex justify-between text-xs text-green-600 font-semibold"><span>Votre gain</span><span>+{(detail.gain_fcfa || 0).toLocaleString()} F</span></div>
               </div>

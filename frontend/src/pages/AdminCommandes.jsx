@@ -415,6 +415,17 @@ export default function AdminCommandes() {
                 </div>
               ))}
 
+              {/* Avantage fidélité utilisé sur cette commande */}
+              {detailFull?.avantage && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700">
+                  🎁 <strong>Avantage fidélité utilisé :</strong> {detailFull.avantage.nom}
+                  {' '}({detailFull.avantage.libelle}
+                  {detailFull.avantage.type === 'reduction_pct' && ` de ${detailFull.avantage.valeur}%`}
+                  {detailFull.avantage.type === 'produit' && ` −${(detailFull.avantage.valeur || 0).toLocaleString()} F`})
+                  {detailFull.avantage.type === 'livraison' && ' — les frais à 0 F sont normaux : la livraison est offerte par ComeBuy.'}
+                </div>
+              )}
+
               {/* Produits */}
               {detailErreur && (
                 <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-3 text-sm text-red-600 text-center">

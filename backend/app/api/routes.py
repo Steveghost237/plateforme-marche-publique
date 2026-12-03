@@ -927,6 +927,8 @@ def cmd_en_cours(db: Session = Depends(get_db), user=Depends(get_current_user)):
             "adresse_quartier": c.adresse.quartier   if c.adresse else None,
             "adresse_ville":    c.adresse.ville       if c.adresse else None,
             "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,
+            "frais_livraison": c.frais_livraison,
+            "avantage": _avantage_info(c.id, db),
         })
     return result
 
@@ -1142,6 +1144,23 @@ def admin_commandes(page: int = 1, statut: str = None, db: Session = Depends(get
         })
     return result
 
+def _avantage_info(cmd_id, db: Session):
+    """Retourne l'avantage fidélité utilisé sur une commande (ou None).
+    Permet à l'admin/agent/livreur de comprendre pourquoi les frais sont à 0 F
+    ou pourquoi une réduction est appliquée."""
+    av = db.query(FideliteAvantage).filter(FideliteAvantage.commande_id == cmd_id).first()
+    if not av:
+        return None
+    libelles = {"livraison": "Livraison offerte", "reduction_pct": "Réduction", "produit": "Produit offert"}
+    return {
+        "nom": av.nom,
+        "type": av.type_avantage,
+        "libelle": libelles.get(av.type_avantage, av.nom),
+        "valeur": float(av.valeur_avantage or 0),
+        "statut": av.statut,
+    }
+
+
 @admin_router.get("/commandes/{cmd_id}")
 def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_staff)):
     c = (_scope_cmd(db.query(Commande), user)
@@ -1180,6 +1199,7 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
         "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,
         "livree_at": c.livree_at.isoformat() if c.livree_at else None,
         "created_at": c.created_at.isoformat() if c.created_at else None,
+        "avantage": _avantage_info(c.id, db),
     }
 
 @admin_router.put("/commandes/{cmd_id}/confirmer-prix")
@@ -1411,6 +1431,47 @@ def admin_change_user_statut(user_id: UUID, body: dict = None, db: Session = Dep
         raise HTTPException(403, "Un agent ne peut modifier que des comptes clients")
     u.statut = body.get("statut", u.statut); db.commit()
     return {"ok": True, "statut": u.statut}
+
+@admin_router.get("/utilisateurs/{user_id}/fidelite")
+def admin_fidelite_client(user_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_staff)):
+    """Vue fidélité d'un client pour le support admin/agent :
+    solde de points, niveau, dernières transactions, avantages (actifs et utilisés)."""
+    u = db.query(Utilisateur).filter(Utilisateur.id == user_id, Utilisateur.deleted_at.is_(None)).first()
+    if not u: raise HTTPException(404)
+    compte = db.query(FideliteCompte).filter(FideliteCompte.utilisateur_id == u.id).first()
+    if not compte:
+        return {"a_un_compte": False, "points_actuels": 0, "niveau": "bronze",
+                "transactions": [], "avantages": []}
+    transactions = (db.query(FideliteTransaction)
+                    .filter(FideliteTransaction.compte_id == compte.id)
+                    .order_by(FideliteTransaction.created_at.desc()).limit(15).all())
+    avantages = (db.query(FideliteAvantage)
+                 .filter(FideliteAvantage.compte_id == compte.id)
+                 .order_by(FideliteAvantage.created_at.desc()).limit(15).all())
+    num_cmds = {}
+    for av in avantages:
+        if av.commande_id:
+            cmd = db.query(Commande).filter(Commande.id == av.commande_id).first()
+            num_cmds[str(av.commande_id)] = cmd.numero if cmd else None
+    return {
+        "a_un_compte": True,
+        "points_actuels": compte.points_actuels or 0,
+        "points_totaux": compte.points_totaux or 0,
+        "niveau": compte.niveau or "bronze",
+        "transactions": [{
+            "type": t.type, "points": t.points, "solde_apres": t.solde_apres,
+            "description": t.description,
+            "created_at": t.created_at.isoformat() if t.created_at else None,
+        } for t in transactions],
+        "avantages": [{
+            "nom": av.nom, "type": av.type_avantage, "statut": av.statut,
+            "valeur": float(av.valeur_avantage or 0),
+            "commande_numero": num_cmds.get(str(av.commande_id)) if av.commande_id else None,
+            "utilise_at": av.utilise_at.isoformat() if av.utilise_at else None,
+            "expire_at": av.expire_at.isoformat() if av.expire_at else None,
+            "created_at": av.created_at.isoformat() if av.created_at else None,
+        } for av in avantages],
+    }
 
 @admin_router.put("/livreurs/{livreur_id}/verifier")
 def admin_toggle_verif(livreur_id: UUID, db: Session = Depends(get_db), _=Depends(get_current_staff)):
@@ -1754,6 +1815,7 @@ def historique_livreur(db: Session = Depends(get_db), user=Depends(get_current_u
                    for l in (c.lignes or [])],
         "note_client": c.evaluation.note if c.evaluation else None,
         "avis_client": c.evaluation.commentaire if c.evaluation else None,
+        "avantage": _avantage_info(c.id, db),
     } for c in cmds]
 
 # ══════════════════════════════════════════════
