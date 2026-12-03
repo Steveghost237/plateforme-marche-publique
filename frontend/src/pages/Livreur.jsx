@@ -539,7 +539,7 @@ export function LiveurDashboard() {
                 {detail.avantage && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700">
                     🎁 <strong>Avantage fidélité client :</strong> {detail.avantage.libelle}
-                    {detail.avantage.type === 'livraison' && " — la livraison est offerte par ComeBuy, ne rien réclamer au client"}
+                    {detail.avantage.type === 'livraison' && " — offerte par ComeBuy : ne rien réclamer au client, votre gain n'est pas affecté"}
                     {detail.avantage.type === 'reduction_pct' && ` de ${detail.avantage.valeur}%`}
                     {detail.avantage.type === 'produit' && ` (−${(detail.avantage.valeur || 0).toLocaleString()} F)`}
                   </div>

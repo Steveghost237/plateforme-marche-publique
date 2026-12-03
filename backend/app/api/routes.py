@@ -414,14 +414,21 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
         avantage = None   # total non définitif — le coupon reste actif, non consommé
 
     reduction = 0
+    livraison_offerte = False
     if avantage:
         if avantage.type_avantage == "livraison":
-            frais = 0
+            livraison_offerte = True
         elif avantage.type_avantage == "reduction_pct":
             reduction = round(sous_total * float(avantage.valeur_avantage or 0) / 100)
         elif avantage.type_avantage == "produit":
             reduction = int(avantage.valeur_avantage or 0)
         reduction = min(reduction, sous_total)
+
+    # Livraison offerte : les frais restent à leur valeur normale (le livreur est
+    # crédité de son gain habituel) et ComeBuy absorbe le coût via la réduction.
+    # Le total client ne change pas : sous_total + frais - (reduction + frais).
+    if livraison_offerte:
+        reduction += frais
 
     total = max(0, sous_total + frais - reduction)
     statut_initial   = "prix_a_confirmer" if prix_a_confirmer else "en_attente_paiement"
