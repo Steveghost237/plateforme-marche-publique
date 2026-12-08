@@ -563,6 +563,19 @@ async def initier_paiement_momo(cmd_id: UUID, body: dict = None, db: Session = D
             nom_complet=getattr(user, "nom_complet", None) or getattr(user, "nom", None),
             operator=op_hint,
         )
+        # Échec SaaSPay : pas de bascule (c'est le seul provider en prod) —
+        # on affiche un message poli. On garde uniquement les erreurs que le
+        # client peut corriger lui-même (ex : « montant minimum 200 XAF »,
+        # numéro invalide) ; le reste devient un message générique rassurant.
+        if not result.get("success"):
+            err = (result.get("error") or "").lower()
+            actionable = ("montant" in err) or ("phone" in err) or ("numero" in err) or ("numéro" in err)
+            if not actionable:
+                result["error_technique"] = result.get("error")
+                result["error"] = (
+                    "Le paiement Mobile Money est momentanément indisponible pour cet opérateur. "
+                    "Réessayez dans quelques minutes, ou choisissez le paiement en espèces à la livraison."
+                )
     elif campay_actif():
         result = await initier_paiement_campay(
             montant_fcfa=cmd.total_fcfa,
