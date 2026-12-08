@@ -146,7 +146,12 @@ def _prix_curseur_ing(ing, qte: float) -> int:
     (calcPrixCurseur) : interpolation par morceaux
       quantite_min → prix_min · quantite_defaut → prix_defaut · quantite_max → prix_max
     Ainsi le prix saisi comme « prix par défaut » est exactement le prix payé au défaut.
-    Si prix_defaut absent/0 → simple interpolation linéaire min→max (comportement historique)."""
+    Si prix_defaut absent/0 → simple interpolation linéaire min→max (comportement historique).
+    type_saisie « prix » : ingrédient vendu au prix et non à la quantité (ail, tomate,
+    piment…) — le client choisit directement un montant ; le prix de référence du menu
+    est prix_defaut_fcfa, indépendant de toute quantité."""
+    if getattr(ing, "type_saisie", "quantite") == "prix":
+        return int(ing.prix_defaut_fcfa or ing.prix_min_fcfa or 0)
     q_min, q_max = float(ing.quantite_min or 0), float(ing.quantite_max or 100)
     p_min, p_max = int(ing.prix_min_fcfa or 0), int(ing.prix_max_fcfa or 0)
     q_def, p_def = float(ing.quantite_defaut or 0), int(ing.prix_defaut_fcfa or 0)
@@ -1173,6 +1178,8 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
     c = (_scope_cmd(db.query(Commande), user)
          .options(joinedload(Commande.client), joinedload(Commande.adresse),
                   joinedload(Commande.lignes).joinedload(CommandeLigne.produit),
+                  joinedload(Commande.lignes).joinedload(CommandeLigne.ingredients_cmd)
+                      .joinedload(CommandeIngredient.ingredient),
                   joinedload(Commande.livreur).joinedload(Livreur.utilisateur),
                   joinedload(Commande.point_achat), joinedload(Commande.preparee_par))
          .filter(Commande.id == cmd_id).first())
@@ -1200,7 +1207,12 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
         "lignes": [{"id": str(l.id),
                     "nom": l.produit.nom if l.produit else "Produit",
                     "quantite": l.quantite or 0, "note": l.note_ligne,
-                    "prix_unitaire": l.prix_unitaire, "prix_total": l.prix_total}
+                    "prix_unitaire": l.prix_unitaire, "prix_total": l.prix_total,
+                    "ingredients": [{"nom": ci.ingredient.nom if ci.ingredient else "Ingrédient",
+                                     "type_saisie": ci.ingredient.type_saisie if ci.ingredient else "quantite",
+                                     "quantite": float(ci.quantite or 0), "unite": ci.unite,
+                                     "prix_choisi": ci.prix_choisi or 0}
+                                    for ci in (l.ingredients_cmd or [])]}
                    for l in (c.lignes or [])],
         "payee_at": c.payee_at.isoformat() if c.payee_at else None,
         "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,

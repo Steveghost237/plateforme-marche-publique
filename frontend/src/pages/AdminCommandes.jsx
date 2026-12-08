@@ -437,15 +437,31 @@ export default function AdminCommandes() {
                   <p className="text-gray-400 text-sm mb-2 flex items-center gap-1.5"><ShoppingBag size={13} /> Produits à préparer</p>
                   <div className="bg-gray-50 rounded-xl divide-y divide-gray-100">
                     {detailFull.lignes.map((l, i) => (
-                      <div key={i} className="flex justify-between items-center px-3 py-2 text-sm">
-                        <span className="text-navy font-medium">
-                          {l.note || l.nom}
-                          {l.note && l.nom !== l.note && <span className="text-gray-400 font-normal"> ({l.nom})</span>}
-                          <span className="text-gray-400 font-normal"> × {l.quantite}{l.unite ? ` ${l.unite}` : ''}</span>
-                        </span>
-                        <span className="text-amber-600 font-semibold">
-                          {(l.prix_unitaire || 0) <= 0 ? 'au marché' : `${l.prix_total?.toLocaleString()} F`}
-                        </span>
+                      <div key={i} className="px-3 py-2">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-navy font-medium">
+                            {l.note || l.nom}
+                            {l.note && l.nom !== l.note && <span className="text-gray-400 font-normal"> ({l.nom})</span>}
+                            <span className="text-gray-400 font-normal"> × {l.quantite}{l.unite ? ` ${l.unite}` : ''}</span>
+                          </span>
+                          <span className="text-amber-600 font-semibold">
+                            {(l.prix_unitaire || 0) <= 0 ? 'au marché' : `${l.prix_total?.toLocaleString()} F`}
+                          </span>
+                        </div>
+                        {l.ingredients?.length > 0 && (
+                          <ul className="mt-1 ml-3 space-y-0.5">
+                            {l.ingredients.map((ci, j) => (
+                              <li key={j} className="text-xs text-gray-500 flex justify-between">
+                                <span>• {ci.nom}
+                                  {ci.type_saisie !== 'prix' && (ci.quantite || 0) > 0 && (
+                                    <span className="text-gray-400"> — {ci.quantite} {ci.unite !== 'unite' ? ci.unite : ''}</span>
+                                  )}
+                                </span>
+                                <span className="text-amber-600/80">{ci.prix_choisi > 0 ? `${ci.prix_choisi.toLocaleString()} F` : 'inclus'}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     ))}
                   </div>

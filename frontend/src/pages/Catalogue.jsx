@@ -738,10 +738,12 @@ export function ProduitDetail() {
       setProduit(r.data)
       const def = {}
       r.data.ingredients?.forEach(ing => {
-        def[ing.id] = {
-          quantite: Number(ing.quantite_defaut),
-          prix: calcPrixCurseur(ing, Number(ing.quantite_defaut))
-        }
+        def[ing.id] = ing.type_saisie === 'prix'
+          ? { quantite: 0, prix: Number(ing.prix_defaut_fcfa || ing.prix_min_fcfa || 0) }
+          : {
+              quantite: Number(ing.quantite_defaut),
+              prix: calcPrixCurseur(ing, Number(ing.quantite_defaut))
+            }
       })
       setConfig(def)
     }).catch(() => navigate('/catalogue/menus_ingredients'))
@@ -794,6 +796,12 @@ export function ProduitDetail() {
   const updateCurseur = (ing, qte) => {
     const prix = calcPrixCurseur(ing, qte)
     setConfig(c => ({ ...c, [ing.id]: { quantite: qte, prix } }))
+  }
+
+  // Mode « prix » : vendu au prix comme au marché (ail de 200 F…) — le curseur
+  // ajuste directement le montant, pas de quantité associée.
+  const updatePrix = (ing, prix) => {
+    setConfig(c => ({ ...c, [ing.id]: { quantite: 0, prix } }))
   }
 
   const addToCart = () => {
@@ -895,11 +903,16 @@ export function ProduitDetail() {
 
                 <div className="space-y-5">
                   {produit.ingredients.map(ing => {
+                    const modePrix = ing.type_saisie === 'prix'
                     const curQte  = config[ing.id]?.quantite ?? Number(ing.quantite_defaut)
                     const curPrix = config[ing.id]?.prix ?? calcPrixCurseur(ing, Number(ing.quantite_defaut))
                     const qMin = Number(ing.quantite_min || 0)
                     const qMax = Number(ing.quantite_max || 100)
-                    const progressPercent = qMax > qMin ? ((curQte - qMin) / (qMax - qMin)) * 100 : 0
+                    const pMin = Number(ing.prix_min_fcfa || 0)
+                    const pMax = Number(ing.prix_max_fcfa || Math.max(2000, (ing.prix_defaut_fcfa || 500) * 4))
+                    const progressPercent = modePrix
+                      ? (pMax > pMin ? ((curPrix - pMin) / (pMax - pMin)) * 100 : 0)
+                      : (qMax > qMin ? ((curQte - qMin) / (qMax - qMin)) * 100 : 0)
 
                     return (
                       <div key={ing.id} className="pb-4 border-b border-gray-50 last:border-0 last:pb-0">
@@ -927,6 +940,44 @@ export function ProduitDetail() {
                                 {o.l}
                               </button>
                             ))}
+                          </div>
+                        ) : modePrix ? (
+                          <div>
+                            <style>{`
+                              input[type="range"]::-webkit-slider-thumb {
+                                -webkit-appearance: none; appearance: none;
+                                width: 18px; height: 18px; border-radius: 50%;
+                                background: #0D2137; cursor: pointer;
+                                border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                              }
+                              input[type="range"]::-moz-range-thumb {
+                                width: 18px; height: 18px; border-radius: 50%;
+                                background: #0D2137; cursor: pointer;
+                                border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                              }
+                            `}</style>
+                            <input
+                              type="range"
+                              min={pMin}
+                              max={pMax}
+                              step={50}
+                              value={curPrix}
+                              onChange={e => updatePrix(ing, Number(e.target.value))}
+                              className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                              style={{
+                                '--progress': `${progressPercent}%`,
+                                background: `linear-gradient(to right, #0D2137 0%, #0D2137 var(--progress), #e5e7eb var(--progress), #e5e7eb 100%)`,
+                                WebkitAppearance: 'none',
+                                outline: 'none'
+                              }}
+                            />
+                            <div className="flex justify-between text-xs text-gray-400 mt-2">
+                              <span className="text-gray-400">{pMin.toLocaleString()} F</span>
+                              <span className="font-bold text-[#0D2137] bg-amber-50 px-2 py-0.5 rounded">
+                                {curPrix.toLocaleString()} F
+                              </span>
+                              <span className="text-gray-400">{pMax.toLocaleString()} F</span>
+                            </div>
                           </div>
                         ) : (
                           <div>

@@ -195,11 +195,17 @@ export default function AdminPrix() {
     finally { setIngLoading(false) }
   }
 
+  // Mode « prix » : les quantités n'ont pas de sens — on fige des valeurs neutres
+  const normIngVal = (v) => v.type_saisie === 'prix'
+    ? { ...v, unite: 'unite', quantite_defaut: 1, quantite_min: 0, quantite_max: null }
+    : v
+
   const saveIngredient = async (id) => {
     setIngSaving(true)
     try {
-      await api.put(`/catalogue/ingredients/${id}`, ingVal)
-      setIngredients(prev => prev.map(i => i.id === id ? {...i, ...ingVal} : i))
+      const body = normIngVal(ingVal)
+      await api.put(`/catalogue/ingredients/${id}`, body)
+      setIngredients(prev => prev.map(i => i.id === id ? {...i, ...body} : i))
       setIngEditing(null); toast.success('Ingrédient mis à jour')
     } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
     finally { setIngSaving(false) }
@@ -209,8 +215,9 @@ export default function AdminPrix() {
     if (!(ingVal.nom || '').trim()) { toast.error('Nom requis'); return }
     setIngSaving(true)
     try {
-      const { data } = await api.post(`/catalogue/produits/${ingModal.id}/ingredients`, ingVal)
-      setIngredients(prev => [...prev, { id: data.id, ...ingVal }])
+      const body = normIngVal(ingVal)
+      const { data } = await api.post(`/catalogue/produits/${ingModal.id}/ingredients`, body)
+      setIngredients(prev => [...prev, { id: data.id, ...body }])
       setIngNew(false); setIngVal({}); toast.success('Ingrédient ajouté')
     } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
     finally { setIngSaving(false) }
@@ -708,38 +715,54 @@ export default function AdminPrix() {
                                 {ing.nom} {ing.est_obligatoire && <span className="text-red-400">*</span>}
                               </p>
                               <p className="text-[10px] text-gray-400">
-                                {ing.unite} · défaut {ing.quantite_defaut} · {ing.quantite_min}–{ing.quantite_max ?? '∞'}
-                                {' · '}{ing.prix_defaut_fcfa}F <span className="text-gray-300">({ing.prix_min_fcfa}–{ing.prix_max_fcfa ?? '∞'} F)</span>
+                                {ing.type_saisie === 'prix'
+                                  ? <>💰 prix libre · défaut {ing.prix_defaut_fcfa}F <span className="text-gray-300">({ing.prix_min_fcfa}–{ing.prix_max_fcfa ?? '∞'} F)</span></>
+                                  : <>{ing.unite} · défaut {ing.quantite_defaut} · {ing.quantite_min}–{ing.quantite_max ?? '∞'}
+                                      {' · '}{ing.prix_defaut_fcfa}F <span className="text-gray-300">({ing.prix_min_fcfa}–{ing.prix_max_fcfa ?? '∞'} F)</span></>}
                               </p>
                             </div>
                             <button onClick={() => toggleIngredient(ing)} title={ing.actif !== false ? 'Actif' : 'Inactif'}
                               className={`w-5 h-5 rounded-full flex items-center justify-center ${ing.actif !== false ? 'bg-green-400' : 'bg-gray-300'}`}>
                               {ing.actif !== false ? <Check size={10} className="text-white"/> : <X size={10} className="text-white"/>}
                             </button>
-                            <button onClick={() => { setIngEditing(ing.id); setIngVal({ nom:ing.nom, unite:ing.unite, quantite_defaut:ing.quantite_defaut, quantite_min:ing.quantite_min, quantite_max:ing.quantite_max, prix_defaut_fcfa:ing.prix_defaut_fcfa, prix_min_fcfa:ing.prix_min_fcfa, prix_max_fcfa:ing.prix_max_fcfa, est_obligatoire:ing.est_obligatoire }) }}
+                            <button onClick={() => { setIngEditing(ing.id); setIngVal({ nom:ing.nom, unite:ing.unite, type_saisie:ing.type_saisie || 'quantite', quantite_defaut:ing.quantite_defaut, quantite_min:ing.quantite_min, quantite_max:ing.quantite_max, prix_defaut_fcfa:ing.prix_defaut_fcfa, prix_min_fcfa:ing.prix_min_fcfa, prix_max_fcfa:ing.prix_max_fcfa, est_obligatoire:ing.est_obligatoire }) }}
                               className="w-6 h-6 bg-blue-50 hover:bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center"><Edit2 size={10}/></button>
                             <button onClick={() => deleteIngredient(ing)}
                               className="w-6 h-6 bg-red-50 hover:bg-red-100 text-red-400 rounded-lg flex items-center justify-center"><Trash2 size={10}/></button>
                           </div>
                         ) : (
                           <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-1 bg-gray-100 rounded-lg p-1">
+                              <button type="button" onClick={() => setIngVal(v=>({...v, type_saisie:'quantite'}))}
+                                className={`py-1.5 rounded-md text-[11px] font-bold transition-colors ${(ingVal.type_saisie || 'quantite') !== 'prix' ? 'bg-white text-[#0D2137] shadow-sm' : 'text-gray-400'}`}>
+                                ⚖️ Quantité (g/cl/pcs)
+                              </button>
+                              <button type="button" onClick={() => setIngVal(v=>({...v, type_saisie:'prix', unite:'unite'}))}
+                                className={`py-1.5 rounded-md text-[11px] font-bold transition-colors ${ingVal.type_saisie === 'prix' ? 'bg-white text-[#0D2137] shadow-sm' : 'text-gray-400'}`}>
+                                💰 Prix libre (au marché)
+                              </button>
+                            </div>
                             <div className="grid grid-cols-3 gap-2">
                               <input className="col-span-2 border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-purple-400" placeholder="Nom"
                                 value={ingVal.nom} onChange={e=>setIngVal(v=>({...v,nom:e.target.value}))}/>
-                              <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-purple-400 bg-white"
-                                value={ingVal.unite} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
-                                <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
-                                <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
-                              </select>
+                              {ingVal.type_saisie !== 'prix' ? (
+                                <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-purple-400 bg-white"
+                                  value={ingVal.unite} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
+                                  <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
+                                  <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
+                                </select>
+                              ) : <div className="flex items-center justify-center text-[10px] text-gray-300 font-bold">— sans unité —</div>}
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
-                              <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                value={ingVal.quantite_defaut} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
-                              <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                value={ingVal.quantite_min} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
-                              <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
-                            </div>
+                            {ingVal.type_saisie !== 'prix' && (
+                              <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
+                                <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.quantite_defaut} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
+                                <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.quantite_min} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
+                                <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
+                              </div>
+                            )}
                             <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
                               <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                 value={ingVal.prix_defaut_fcfa} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
@@ -774,23 +797,42 @@ export default function AdminPrix() {
                   {/* Ligne nouvel ingrédient */}
                   {ingNew ? (
                     <div className="border-2 border-dashed border-purple-200 rounded-xl p-3 space-y-2">
+                      <div className="grid grid-cols-2 gap-1 bg-gray-100 rounded-lg p-1">
+                        <button type="button" onClick={() => setIngVal(v=>({...v, type_saisie:'quantite'}))}
+                          className={`py-1.5 rounded-md text-[11px] font-bold transition-colors ${(ingVal.type_saisie || 'quantite') !== 'prix' ? 'bg-white text-[#0D2137] shadow-sm' : 'text-gray-400'}`}>
+                          ⚖️ Quantité (g/cl/pcs)
+                        </button>
+                        <button type="button" onClick={() => setIngVal(v=>({...v, type_saisie:'prix', unite:'unite'}))}
+                          className={`py-1.5 rounded-md text-[11px] font-bold transition-colors ${ingVal.type_saisie === 'prix' ? 'bg-white text-[#0D2137] shadow-sm' : 'text-gray-400'}`}>
+                          💰 Prix libre (au marché)
+                        </button>
+                      </div>
+                      {ingVal.type_saisie === 'prix' && (
+                        <p className="text-[10px] text-amber-600 bg-amber-50 rounded-lg px-2 py-1.5">
+                          Le client choisira directement le montant — ex : « l'ail de 200 F ». Pas de quantité à saisir.
+                        </p>
+                      )}
                       <div className="grid grid-cols-3 gap-2">
                         <input className="col-span-2 border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-purple-400" placeholder="Nom de l'ingrédient *"
                           value={ingVal.nom || ''} onChange={e=>setIngVal(v=>({...v,nom:e.target.value}))}/>
-                        <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs bg-white"
-                          value={ingVal.unite || 'g'} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
-                          <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
-                          <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
-                        </select>
+                        {ingVal.type_saisie !== 'prix' ? (
+                          <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs bg-white"
+                            value={ingVal.unite || 'g'} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
+                            <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
+                            <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
+                          </select>
+                        ) : <div className="flex items-center justify-center text-[10px] text-gray-300 font-bold">— sans unité —</div>}
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
-                        <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                          value={ingVal.quantite_defaut ?? 100} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
-                        <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                          value={ingVal.quantite_min ?? 0} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
-                        <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                          value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
-                      </div>
+                      {ingVal.type_saisie !== 'prix' && (
+                        <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
+                          <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                            value={ingVal.quantite_defaut ?? 100} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
+                          <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                            value={ingVal.quantite_min ?? 0} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
+                          <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                            value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
+                        </div>
+                      )}
                       <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
                         <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                           value={ingVal.prix_defaut_fcfa ?? 0} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
@@ -815,7 +857,7 @@ export default function AdminPrix() {
                       </div>
                     </div>
                   ) : (
-                    <button onClick={() => { setIngNew(true); setIngEditing(null); setIngVal({ unite:'g', quantite_defaut:100, quantite_min:0, quantite_max:null, prix_defaut_fcfa:0, prix_min_fcfa:0, prix_max_fcfa:null, est_obligatoire:false }) }}
+                    <button onClick={() => { setIngNew(true); setIngEditing(null); setIngVal({ unite:'g', type_saisie:'quantite', quantite_defaut:100, quantite_min:0, quantite_max:null, prix_defaut_fcfa:0, prix_min_fcfa:0, prix_max_fcfa:null, est_obligatoire:false }) }}
                       className="w-full border-2 border-dashed border-purple-200 text-purple-500 rounded-xl py-2.5 text-xs font-bold hover:bg-purple-50 transition-colors flex items-center justify-center gap-1.5">
                       <Plus size={13}/> Ajouter un ingrédient
                     </button>
