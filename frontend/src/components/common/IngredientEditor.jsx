@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, X, Pencil, Check } from 'lucide-react'
 import { UNITES } from '../../utils/unites'
+import { erreurPrixAchat } from '../../utils/prixAchat'
 
 const VIDELIGNE = { nom:'', unite:'g', type_saisie:'quantite',
                     quantite_defaut:100, quantite_min:0, quantite_max:'',
@@ -10,14 +11,18 @@ function toNum(v) { const n = parseFloat(v); return isNaN(n) ? null : n }
 
 // ── Éditeur de lignes d'ingrédients — même structure que la création produit admin
 //    (AdminPrix). Utilisé par la suggestion client et la validation admin. ────────
-export default function IngredientEditor({ value = [], onChange }) {
+export default function IngredientEditor({ value = [], onChange, showPrixAchat = false }) {
   const [form, setForm] = useState({ ...VIDELIGNE })
   const [editIdx, setEditIdx] = useState(null)
+  const [erreur, setErreur] = useState('')
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const ajouter = () => {
     if (!form.nom.trim()) return
+    const message = showPrixAchat && erreurPrixAchat(form, true)
+    setErreur(message || '')
+    if (message) return
     const modePrix = form.type_saisie === 'prix'
     const ing = {
       ...form,
@@ -108,6 +113,16 @@ export default function IngredientEditor({ value = [], onChange }) {
           <div>Prix max F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
             value={form.prix_max_fcfa ?? ''} onChange={e => set('prix_max_fcfa', e.target.value)}/></div>
         </div>
+        {showPrixAchat && (
+          <label className="block text-xs text-gray-500">
+            Prix incognito par défaut (F) * — obligatoire, privé, ajusté proportionnellement
+            <input type="number" min="0" step="1" required placeholder="Obligatoire"
+              className="w-full border rounded-lg px-2 py-1.5 mt-1"
+              value={form.prix_achat_fcfa ?? ''}
+              onChange={e => set('prix_achat_fcfa', e.target.value === '' ? null : Number(e.target.value))}/>
+          </label>
+        )}
+        {erreur && <p role="alert" className="text-xs text-red-600">{erreur}</p>}
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-1.5 text-xs text-gray-500">
             <input type="checkbox" className="w-3.5 h-3.5 accent-purple-600"

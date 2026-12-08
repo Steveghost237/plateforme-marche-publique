@@ -6,6 +6,7 @@ import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
 import { uniteLabel } from '../utils/unites'
+import { useAuth } from '../store'
 
 const STATUTS = [
   { val: '', label: 'Tous' },
@@ -55,7 +56,11 @@ const STATUT_ICON = {
   annulee: <XCircle size={14} />,
 }
 
+const peutMarquerPrete = c => !c.prete_at && ['payee', 'a_encaisser', 'assignee', 'en_cours_marche'].includes(c.statut)
+
 export default function AdminCommandes() {
+  const role = useAuth(state => state.user?.role)
+  const peutVoirBenefices = ['admin', 'super_admin'].includes(role)
   const [commandes, setCommandes] = useState([])
   const [livreurs, setLivreurs] = useState([])
   const [sp] = useSearchParams()
@@ -126,7 +131,7 @@ export default function AdminCommandes() {
   const marquerPrete = async (c) => {
     if (!await confirm({
       titre: 'Commande prête ?',
-      message: `Confirmer que la commande ${c.numero} est préparée ? Les livreurs disponibles, les administrateurs et le client seront alertés.`,
+      message: `Confirmer que la commande ${c.numero} est préparée ? ${c.livreur_nom ? 'Le livreur affecté' : 'Les livreurs disponibles'}, les administrateurs et le client seront alertés.`,
       confirmLabel: 'Marquer prête',
     })) return
     try {
@@ -268,6 +273,9 @@ export default function AdminCommandes() {
                     <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${STATUT_STYLE[c.statut] || 'bg-gray-100 text-gray-500'}`}>
                       {STATUT_ICON[c.statut]} {STATUT_LABEL[c.statut] || c.statut?.replace(/_/g, ' ')}
                     </span>
+                    {c.prete_at && ['assignee', 'en_cours_marche'].includes(c.statut) && (
+                      <span className="block text-xs text-emerald-700 mt-1">Préparation terminée</span>
+                    )}
                     {['especes','cash'].includes(c.mode_paiement) && !['livree','annulee'].includes(c.statut) && (
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 mt-1" title="Paiement en espèces à la livraison — le livreur doit collecter le cash">
                         <Banknote size={11} /> à encaisser
@@ -290,7 +298,7 @@ export default function AdminCommandes() {
                           <Store size={15} />
                         </button>
                       )}
-                      {['payee','a_encaisser'].includes(c.statut) && (
+                      {peutMarquerPrete(c) && (
                         <button onClick={() => marquerPrete(c)}
                           className="p-1.5 rounded-lg hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 transition-colors" title="Marquer prête (commande préparée)">
                           <ShoppingBasket size={15} />
@@ -460,6 +468,15 @@ export default function AdminCommandes() {
                             {(l.prix_unitaire || 0) <= 0 ? 'au marché' : `${l.prix_total?.toLocaleString()} F`}
                           </span>
                         </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {!peutVoirBenefices
+                            ? (l.cout_achat_total == null ? 'Coût marché non enregistré à la commande' : `Achat au marché : ${l.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = ${l.cout_achat_total.toLocaleString()} F`)
+                            : l.cout_achat_total == null
+                            ? (l.ingredients?.some(ci => ci.prix_achat_fcfa == null)
+                              ? `Bénéfice du menu indisponible : prix incognito non enregistré pour ${l.ingredients.filter(ci => ci.prix_achat_fcfa == null).map(ci => ci.nom).join(', ')}.`
+                              : 'Prix incognito non enregistré pour ce produit à la création de la commande — bénéfice indisponible.') :
+                            `Vente ${l.prix_total.toLocaleString()} F − achat ${l.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = bénéfice ${l.benefice.toLocaleString()} F`}
+                        </p>
                         {l.ingredients?.length > 0 && (
                           <ul className="mt-1 ml-3 space-y-0.5">
                             {l.ingredients.map((ci, j) => (
@@ -469,7 +486,15 @@ export default function AdminCommandes() {
                                     <span className="text-gray-400"> — {ci.quantite} {uniteLabel(ci.unite, ci.quantite)}</span>
                                   )}
                                 </span>
-                                <span className="text-amber-600/80">{ci.prix_choisi > 0 ? `${ci.prix_choisi.toLocaleString()} F` : 'inclus'}</span>
+                                <span className="text-right ml-2">
+                                  <span className="text-amber-600/80">{ci.prix_choisi > 0 ? `${ci.prix_choisi.toLocaleString()} F` : 'inclus'}</span>
+                                  <span className={`block ${ci.prix_achat_fcfa == null ? 'text-amber-700 font-medium' : 'text-gray-500'}`}>
+                                    {!peutVoirBenefices
+                                      ? (ci.prix_achat_fcfa == null ? 'Prix incognito non enregistré à la commande' : `Achat au marché : ${ci.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = ${(ci.prix_achat_fcfa * l.quantite).toLocaleString()} F`)
+                                      : ci.prix_achat_fcfa == null ? 'Prix incognito non enregistré à la commande — bénéfice indisponible' :
+                                        `(${ci.prix_choisi.toLocaleString()} − ${ci.prix_achat_fcfa.toLocaleString()}) × ${l.quantite} = ${ci.benefice_total.toLocaleString()} F de bénéfice`}
+                                  </span>
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -480,18 +505,46 @@ export default function AdminCommandes() {
                 </div>
               )}
             </div>
-            {['payee','prete','a_encaisser'].includes(modal.commande.statut) && (
+            {peutVoirBenefices && detailFull?.rentabilite && (
+              <div className="mx-5 mb-4 rounded-xl bg-emerald-50 p-4 text-sm space-y-1">
+                <p className="font-bold text-navy">Bénéfice de la commande</p>
+                {detailFull.rentabilite.couts_complets ? <>
+                  <p>Vente articles : {detailFull.sous_total_fcfa.toLocaleString()} F</p>
+                  <p>Coût marché : {detailFull.rentabilite.cout_achat_total.toLocaleString()} F</p>
+                  <p>Marge articles : {detailFull.rentabilite.benefice_brut.toLocaleString()} F</p>
+                  <p>Réductions financées : {(detailFull.reduction_points || 0).toLocaleString()} F</p>
+                  <p className="font-bold">Bénéfice après réductions : {detailFull.rentabilite.benefice_apres_reduction.toLocaleString()} F</p>
+                </> : <div className="rounded-lg bg-amber-50 p-3 text-amber-800 space-y-2" role="status">
+                  <p className="font-semibold">Bénéfice total indisponible : des prix incognito n’ont pas été enregistrés à la création de cette commande.</p>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {(detailFull.lignes || []).filter(l => l.cout_achat_total == null).map(l => (
+                      <li key={l.id}>
+                        {l.note || l.nom}
+                        {l.ingredients?.some(ci => ci.prix_achat_fcfa == null)
+                          ? ` : ${l.ingredients.filter(ci => ci.prix_achat_fcfa == null).map(ci => ci.nom).join(', ')}`
+                          : ' : coût marché non enregistré'}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs">Renseignez les prix incognito dans Gestion des Prix pour les prochaines commandes. Les coûts étant figés à la création, cela ne recalculera pas cette commande. Vérifiez aussi que le prix de vente par défaut des ingrédients est supérieur à 0 pour permettre le calcul proportionnel.</p>
+                </div>}
+                <p className="text-xs text-gray-500">Hors frais de paiement et autres charges. La livraison est reversée au livreur. Montants prévisionnels tant que la commande n’est pas livrée.</p>
+              </div>
+            )}
+            {(peutMarquerPrete(detailFull || modal.commande) || ['payee','prete','a_encaisser'].includes(modal.commande.statut)) && (
               <div className="p-5 border-t border-gray-100 space-y-2">
-                {['payee','a_encaisser'].includes(modal.commande.statut) && (
+                {peutMarquerPrete(detailFull || modal.commande) && (
                   <button onClick={() => { marquerPrete(modal.commande); setModal(null) }}
                     className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold hover:bg-emerald-600 transition-colors">
                     <ShoppingBasket size={16} /> Marquer prête (commande préparée)
                   </button>
                 )}
-                <button onClick={() => setModal({ type: 'assign', commande: modal.commande })}
-                  className="btn-primary w-full flex items-center justify-center gap-2">
-                  <UserPlus size={16} /> Assigner un livreur
-                </button>
+                {['payee','prete','a_encaisser'].includes(modal.commande.statut) && (
+                  <button onClick={() => setModal({ type: 'assign', commande: modal.commande })}
+                    className="btn-primary w-full flex items-center justify-center gap-2">
+                    <UserPlus size={16} /> Assigner un livreur
+                  </button>
+                )}
               </div>
             )}
           </div>

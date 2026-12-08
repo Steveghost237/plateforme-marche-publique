@@ -327,6 +327,7 @@ export function LiveurDashboard() {
                         <div className="text-xs">
                           <p className="font-bold text-emerald-700">Retrait : {c.point_achat_nom}{c.point_achat_quartier ? ` · ${c.point_achat_quartier}` : ''}</p>
                           {c.agent_nom && <p className="text-emerald-600 mt-0.5">Agent : {c.agent_nom}</p>}
+                          {c.prete && <p className="font-semibold text-emerald-700 mt-1">Commande préparée, prête à récupérer</p>}
                         </div>
                       </div>
                     )}

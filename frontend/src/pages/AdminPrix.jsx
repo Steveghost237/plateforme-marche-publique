@@ -6,6 +6,8 @@ import api, { getImageUrl } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 import IngredientEditor from '../components/common/IngredientEditor'
 import { UNITES } from '../utils/unites'
+import { erreurPrixAchat } from '../utils/prixAchat'
+import { useAuth } from '../store'
 
 const SECTION_EMOJI = {
   menus_ingredients: '🥘', fruits: '🍊', boissons: '🥤', boulangerie: '🍞',
@@ -13,6 +15,8 @@ const SECTION_EMOJI = {
 }
 
 export default function AdminPrix() {
+  const role = useAuth(state => state.user?.role)
+  const peutVoirBenefices = ['admin', 'super_admin'].includes(role)
   const [section, setSection] = useState('')
   const [q, setQ]             = useState('')
   const [produits, setProduits] = useState([])
@@ -81,6 +85,7 @@ export default function AdminPrix() {
       description: p.description || '',
       section_id: p.section_id || sections.find(s => s.code === p.section_code)?.id || '',
       prix_base_fcfa: p.prix_base_fcfa,
+      prix_achat_fcfa: p.prix_achat_fcfa ?? '',
       prix_max_fcfa: p.prix_max_fcfa || '',
       est_actif: p.est_actif,
       raison: '',
@@ -92,6 +97,8 @@ export default function AdminPrix() {
   const saveEdit = async () => {
     if (!editProd) return
     if (!editVal.nom?.trim()) { toast.error('Nom requis'); return }
+    const erreur = !editProd.est_menu && erreurPrixAchat(editVal)
+    if (erreur) { toast.error(erreur); return }
     setSaving(true)
     try {
       // Prix + infos générales via l'endpoint admin (prix_base → historique)
@@ -102,6 +109,7 @@ export default function AdminPrix() {
         raison: editVal.raison || 'Mise à jour manuelle',
       }
       if (!editProd.est_menu) {
+        body.prix_achat_fcfa = editVal.prix_achat_fcfa === '' ? null : Number(editVal.prix_achat_fcfa)
         body.prix_base_fcfa = parseInt(editVal.prix_base_fcfa) || 0
         body.prix_max_fcfa = editVal.prix_max_fcfa === '' || editVal.prix_max_fcfa == null
           ? null : parseInt(editVal.prix_max_fcfa)
@@ -157,6 +165,10 @@ export default function AdminPrix() {
     if (createVal.est_menu && !(createVal.ingredients || []).some(i => (i.nom || '').trim())) {
       toast.error('Ajoutez au moins un ingrédient au menu'); return
     }
+    const erreur = createVal.est_menu
+      ? (createVal.ingredients || []).filter(i => i.nom?.trim()).map(i => erreurPrixAchat(i, true)).find(Boolean)
+      : erreurPrixAchat(createVal)
+    if (erreur) { toast.error(erreur); return }
     setCreating(true)
     try {
       const slug = `${slugify(createVal.nom)}-${Date.now().toString(36)}`
@@ -164,6 +176,7 @@ export default function AdminPrix() {
       const { data: prod } = await api.post('/catalogue/produits', {
         ...createVal,
         slug,
+        prix_achat_fcfa: createVal.est_menu || createVal.prix_achat_fcfa == null || createVal.prix_achat_fcfa === '' ? null : Number(createVal.prix_achat_fcfa),
         prix_base_fcfa: createVal.est_menu ? prixMenu : parseInt(createVal.prix_base_fcfa) || 0,
         prix_max_fcfa: createVal.prix_max_fcfa === '' ? null : parseInt(createVal.prix_max_fcfa),
       })
@@ -202,6 +215,8 @@ export default function AdminPrix() {
     : v
 
   const saveIngredient = async (id) => {
+    const erreur = erreurPrixAchat(ingVal, true)
+    if (erreur) { toast.error(erreur); return }
     setIngSaving(true)
     try {
       const body = normIngVal(ingVal)
@@ -214,6 +229,8 @@ export default function AdminPrix() {
 
   const addIngredient = async () => {
     if (!(ingVal.nom || '').trim()) { toast.error('Nom requis'); return }
+    const erreur = erreurPrixAchat(ingVal, true)
+    if (erreur) { toast.error(erreur); return }
     setIngSaving(true)
     try {
       const body = normIngVal(ingVal)
@@ -542,6 +559,14 @@ export default function AdminPrix() {
                 </select>
               </div>
               {!createVal.est_menu && (
+                <label className="block text-xs text-gray-500">Prix incognito unitaire (F) * — obligatoire, privé
+                  <input type="number" min="0" step="1" required placeholder="Obligatoire"
+                    className="w-full border rounded-xl px-3 py-2 mt-1"
+                    value={createVal.prix_achat_fcfa ?? ''}
+                    onChange={e => setCreateVal(v => ({...v, prix_achat_fcfa:e.target.value}))}/>
+                </label>
+              )}
+              {!createVal.est_menu && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-bold text-gray-400 block mb-1.5">Prix de base (FCFA)</label>
@@ -581,7 +606,7 @@ export default function AdminPrix() {
               {createVal.est_menu && (
                 <div>
                   <label className="text-xs font-bold text-gray-400 block mb-1.5">Ingrédients du menu *</label>
-                  <IngredientEditor value={createVal.ingredients} onChange={v => setCreateVal(f=>({...f, ingredients:v}))}/>
+                  <IngredientEditor showPrixAchat value={createVal.ingredients} onChange={v => setCreateVal(f=>({...f, ingredients:v}))}/>
                   <div className="mt-2 bg-purple-50 border border-purple-100 rounded-xl px-3 py-2 flex items-center justify-between">
                     <span className="text-[10px] text-purple-500">Prix du menu (calculé = Σ défauts ingrédients)</span>
                     <span className="text-sm font-bold text-purple-700">
@@ -626,6 +651,15 @@ export default function AdminPrix() {
                   {sections.filter(s => s.id).map(s => <option key={s.id} value={s.id}>{s.emoji} {s.nom}</option>)}
                 </select>
               </div>
+              {!editProd.est_menu && (
+                <label className="block text-xs text-gray-500">Prix incognito unitaire (F) * — obligatoire, privé
+                  <input type="number" min="0" step="1" required placeholder="Obligatoire"
+                    className="w-full border rounded-xl px-3 py-2 mt-1"
+                    value={editVal.prix_achat_fcfa ?? ''}
+                    onChange={e => setEditVal(v => ({...v, prix_achat_fcfa:e.target.value}))}/>
+                  {peutVoirBenefices && editVal.prix_achat_fcfa !== '' && <span className="block mt-1">Bénéfice unitaire : {(Number(editVal.prix_base_fcfa) - Number(editVal.prix_achat_fcfa)).toLocaleString()} F</span>}
+                </label>
+              )}
               {editProd.est_menu ? (
                 <div className="bg-purple-50 border border-purple-100 rounded-xl p-3 text-xs text-purple-700">
                   🧩 <b>Menu à composer</b> — prix de base <b>{(editProd.prix_base_fcfa||0).toLocaleString()} F</b> et prix max <b>{(editProd.prix_max_fcfa||0).toLocaleString()} F</b> calculés automatiquement à partir des ingrédients (bouton 🧩).
@@ -726,7 +760,7 @@ export default function AdminPrix() {
                               className={`w-5 h-5 rounded-full flex items-center justify-center ${ing.actif !== false ? 'bg-green-400' : 'bg-gray-300'}`}>
                               {ing.actif !== false ? <Check size={10} className="text-white"/> : <X size={10} className="text-white"/>}
                             </button>
-                            <button onClick={() => { setIngEditing(ing.id); setIngVal({ nom:ing.nom, unite:ing.unite, type_saisie:ing.type_saisie || 'quantite', quantite_defaut:ing.quantite_defaut, quantite_min:ing.quantite_min, quantite_max:ing.quantite_max, prix_defaut_fcfa:ing.prix_defaut_fcfa, prix_min_fcfa:ing.prix_min_fcfa, prix_max_fcfa:ing.prix_max_fcfa, est_obligatoire:ing.est_obligatoire }) }}
+                            <button onClick={() => { setIngEditing(ing.id); setIngVal({ nom:ing.nom, unite:ing.unite, type_saisie:ing.type_saisie || 'quantite', quantite_defaut:ing.quantite_defaut, quantite_min:ing.quantite_min, quantite_max:ing.quantite_max, prix_defaut_fcfa:ing.prix_defaut_fcfa, prix_achat_fcfa:ing.prix_achat_fcfa ?? null, prix_min_fcfa:ing.prix_min_fcfa, prix_max_fcfa:ing.prix_max_fcfa, est_obligatoire:ing.est_obligatoire }) }}
                               className="w-6 h-6 bg-blue-50 hover:bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center"><Edit2 size={10}/></button>
                             <button onClick={() => deleteIngredient(ing)}
                               className="w-6 h-6 bg-red-50 hover:bg-red-100 text-red-400 rounded-lg flex items-center justify-center"><Trash2 size={10}/></button>
@@ -764,6 +798,12 @@ export default function AdminPrix() {
                               </div>
                             )}
                             <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
+                              <label className="col-span-3">Prix incognito par défaut (F) * — obligatoire, privé, proportionnel au prix choisi
+                                <input type="number" min="0" step="1" required placeholder="Obligatoire"
+                                  className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.prix_achat_fcfa ?? ''}
+                                  onChange={e => setIngVal(v => ({...v, prix_achat_fcfa:e.target.value === '' ? null : Number(e.target.value)}))}/>
+                              </label>
                               <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                 value={ingVal.prix_defaut_fcfa} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
                               <div>Prix min F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
@@ -833,7 +873,13 @@ export default function AdminPrix() {
                         </div>
                       )}
                       <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
-                        <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                        <label className="col-span-3">Prix incognito par défaut (F) * — obligatoire, privé, proportionnel au prix choisi
+                                <input type="number" min="0" step="1" required placeholder="Obligatoire"
+                                  className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.prix_achat_fcfa ?? ''}
+                                  onChange={e => setIngVal(v => ({...v, prix_achat_fcfa:e.target.value === '' ? null : Number(e.target.value)}))}/>
+                              </label>
+                              <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                           value={ingVal.prix_defaut_fcfa ?? 0} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
                         <div>Prix min F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                           value={ingVal.prix_min_fcfa ?? 0} onChange={e=>setIngVal(v=>({...v,prix_min_fcfa:parseInt(e.target.value)||0}))}/></div>

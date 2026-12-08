@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 import os, uuid as _uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, text, or_, cast, Date
 from typing import Optional, List
 from uuid import UUID
@@ -17,7 +17,29 @@ from app.api.routes_extra import calculer_frais_livraison, haversine, MARCHE_LAT
 from app.services.email_service import send_acceptation_emails, is_valid_email, send_welcome_email
 from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, ProduitCreateIn, AdresseIn,
     AdresseOut, CommandeCreateIn, CommandeOut, EvaluationIn, SondageIn, PaiementOut, FideliteOut, FideliteTxOut,
-    NotifOut, DashboardOut, UtilisateurOut, IngredientOut)
+    NotifOut, DashboardOut, UtilisateurOut, IngredientOut, IngredientStaffOut, PrixAchatIn)
+from app.services.marges import cout_proportionnel, bilan_commande, statistiques_benefices
+
+
+def _valider_prix_achat(body, reference=None, obligatoire=False, ingredient=False):
+    if 'prix_achat_fcfa' in body:
+        from pydantic import ValidationError
+        try:
+            body['prix_achat_fcfa'] = PrixAchatIn.model_validate(body).prix_achat_fcfa
+        except ValidationError:
+            raise HTTPException(400, 'Le prix incognito doit être un entier positif ou nul')
+    prix = body.get('prix_achat_fcfa', getattr(reference, 'prix_achat_fcfa', None))
+    nom = body.get('nom') or getattr(reference, 'nom', None) or ('cet ingrédient' if ingredient else 'ce produit')
+    if obligatoire and prix is None:
+        raise HTTPException(400, f'Le prix incognito est obligatoire pour « {nom} ».')
+    if ingredient and prix not in (None, 0):
+        defaut = body.get('prix_defaut_fcfa', getattr(reference, 'prix_defaut_fcfa', 0))
+        try:
+            valide = float(defaut or 0) > 0
+        except (TypeError, ValueError):
+            valide = False
+        if not valide:
+            raise HTTPException(400, f'Le prix de vente par défaut de « {nom} » doit être supérieur à 0 pour calculer son coût proportionnel.')
 
 # ══════════════════════════════════════════════
 # CATALOGUE
@@ -79,13 +101,14 @@ def get_produit(slug: str, db: Session = Depends(get_db)):
 
 @cat_router.post("/produits", response_model=ProduitOut)
 def create_produit(p: ProduitCreateIn, db: Session = Depends(get_db), _=Depends(get_current_staff)):
+    _valider_prix_achat(p.model_dump(), obligatoire=not p.est_menu)
     if db.query(Produit).filter(Produit.slug == p.slug).first(): raise HTTPException(409, "Slug déjà pris")
     prod = Produit(**p.model_dump()); db.add(prod); db.commit(); db.refresh(prod); return prod
 
 PRODUIT_EDITABLE_FIELDS = {
     "nom", "slug", "description", "prix_base_fcfa", "prix_max_fcfa",
     "image_url", "est_menu", "est_actif", "est_populaire", "est_nouveau",
-    "stock_dispo", "ordre", "section_id",
+    "stock_dispo", "ordre", "section_id", "prix_achat_fcfa",
 }
 
 @cat_router.put("/produits/{produit_id}")
@@ -93,6 +116,7 @@ def update_produit(produit_id: UUID, body: dict = None, db: Session = Depends(ge
     body = body or {}
     prod = db.query(Produit).filter(Produit.id == produit_id).first()
     if not prod: raise HTTPException(404)
+    _valider_prix_achat(body, prod, obligatoire=not body.get('est_menu', prod.est_menu) and body != {'est_actif': False})
     for k, v in body.items():
         if k in PRODUIT_EDITABLE_FIELDS:
             setattr(prod, k, v)
@@ -138,7 +162,7 @@ def delete_produit(produit_id: UUID, db: Session = Depends(get_db), _=Depends(ge
 INGREDIENT_FIELDS = {
     "nom", "description", "est_obligatoire", "type_saisie", "unite",
     "quantite_defaut", "quantite_min", "quantite_max",
-    "prix_min_fcfa", "prix_max_fcfa", "prix_defaut_fcfa", "ordre", "actif",
+    "prix_min_fcfa", "prix_max_fcfa", "prix_defaut_fcfa", "ordre", "actif", "prix_achat_fcfa",
 }
 
 def _prix_curseur_ing(ing, qte: float) -> int:
@@ -184,7 +208,7 @@ def _sync_prix_menu(db: Session, produit_id):
     prod.prix_base_fcfa = sum(_prix_curseur_ing(i, float(i.quantite_defaut or 0)) for i in ings)
     prod.prix_max_fcfa  = sum(int(i.prix_max_fcfa or 0) for i in ings)
 
-@cat_router.get("/produits/{produit_id}/ingredients", response_model=List[IngredientOut])
+@cat_router.get("/produits/{produit_id}/ingredients", response_model=List[IngredientStaffOut])
 def list_ingredients(produit_id: UUID, db: Session = Depends(get_db), _=Depends(get_current_staff)):
     return (db.query(Ingredient).filter(Ingredient.produit_id == produit_id)
             .order_by(Ingredient.ordre, Ingredient.nom).all())
@@ -194,6 +218,7 @@ def create_ingredient(produit_id: UUID, body: dict, db: Session = Depends(get_db
     prod = db.query(Produit).filter(Produit.id == produit_id, Produit.deleted_at.is_(None)).first()
     if not prod: raise HTTPException(404, "Produit introuvable")
     if not (body.get("nom") or "").strip(): raise HTTPException(400, "Nom requis")
+    _valider_prix_achat(body, obligatoire=True, ingredient=True)
     ing = Ingredient(produit_id=prod.id, **{k: v for k, v in body.items() if k in INGREDIENT_FIELDS})
     db.add(ing); db.flush()
     _sync_prix_menu(db, prod.id)
@@ -204,6 +229,7 @@ def create_ingredient(produit_id: UUID, body: dict, db: Session = Depends(get_db
 def update_ingredient(ingredient_id: UUID, body: dict, db: Session = Depends(get_db), _=Depends(get_current_staff)):
     ing = db.query(Ingredient).filter(Ingredient.id == ingredient_id).first()
     if not ing: raise HTTPException(404)
+    _valider_prix_achat(body, ing, obligatoire=body != {'actif': False}, ingredient=True)
     for k, v in body.items():
         if k in INGREDIENT_FIELDS:
             setattr(ing, k, v)
@@ -457,11 +483,22 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
         sid = l.section_id or _prod.section_id
         ligne = CommandeLigne(commande_id=cmd.id, produit_id=l.produit_id, section_id=sid,
                               quantite=l.quantite, prix_unitaire=l.prix_unitaire, prix_total=l.prix_unitaire*l.quantite,
-                              note_ligne=l.note_ligne)
+                              note_ligne=l.note_ligne,
+                              prix_achat_fcfa=_prod.prix_achat_fcfa if not _prod.est_menu else None)
         db.add(ligne); db.flush()
+        couts = []
         for ing in l.ingredients:
+            reference = db.get(Ingredient, ing.ingredient_id)
+            if not reference or reference.produit_id != _prod.id or not reference.actif:
+                raise HTTPException(400, 'Ingrédient invalide pour ce produit')
+            cout = cout_proportionnel(ing.prix_choisi, reference.prix_defaut_fcfa,
+                                      reference.prix_achat_fcfa)
+            couts.append(cout)
             db.add(CommandeIngredient(ligne_id=ligne.id, ingredient_id=ing.ingredient_id,
-                                      quantite=ing.quantite, unite=ing.unite, prix_choisi=ing.prix_choisi))
+                                      quantite=ing.quantite, unite=ing.unite, prix_choisi=ing.prix_choisi,
+                                      prix_achat_fcfa=cout))
+        if _prod.est_menu and couts and all(c is not None for c in couts):
+            ligne.prix_achat_fcfa = sum(couts)
     pmt = Paiement(commande_id=cmd.id, mode=p.mode_paiement, montant_fcfa=total,
                    telephone_paiement=p.telephone_paiement,
                    operateur="MTN" if "mtn" in p.mode_paiement else ("Orange" if "orange" in p.mode_paiement else None))
@@ -962,6 +999,7 @@ def cmd_en_cours(db: Session = Depends(get_db), user=Depends(get_current_user)):
             "adresse_quartier": c.adresse.quartier   if c.adresse else None,
             "adresse_ville":    c.adresse.ville       if c.adresse else None,
             "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,
+            "prete": c.prete_at is not None,
             "frais_livraison": c.frais_livraison,
             "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "avantage": _avantage_info(c.id, db),
@@ -1181,6 +1219,7 @@ def admin_commandes(page: int = 1, statut: str = None, db: Session = Depends(get
             "id": str(c.id), "numero": c.numero, "statut": c.statut,
             "total_fcfa": c.total_fcfa, "sous_total_fcfa": c.sous_total_fcfa,
             "frais_livraison": c.frais_livraison, "creneau": c.creneau,
+            "prete_at": c.prete_at.isoformat() if c.prete_at else None,
             "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "date_livraison": str(c.date_livraison) if c.date_livraison else None,
             "client_nom": c.client.nom_complet if c.client else None,
@@ -1224,6 +1263,7 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
     if not c: raise HTTPException(404, "Commande introuvable")
     liv_user = c.livreur.utilisateur if c.livreur else None
     return {
+        **({"rentabilite": bilan_commande(c)} if user.role in ("admin", "super_admin") else {}),
         "id": str(c.id), "numero": c.numero, "statut": c.statut,
         "sous_total_fcfa": c.sous_total_fcfa, "frais_livraison": c.frais_livraison,
         "reduction_points": c.reduction_points, "total_fcfa": c.total_fcfa,
@@ -1246,10 +1286,17 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
                     "nom": l.produit.nom if l.produit else "Produit",
                     "quantite": l.quantite or 0, "note": l.note_ligne,
                     "prix_unitaire": l.prix_unitaire, "prix_total": l.prix_total,
+                    "prix_achat_fcfa": l.prix_achat_fcfa,
+                    "cout_achat_total": None if l.prix_achat_fcfa is None else l.prix_achat_fcfa * l.quantite,
+                    **({"benefice": None if l.prix_achat_fcfa is None else l.prix_total - l.prix_achat_fcfa * l.quantite}
+                       if user.role in ("admin", "super_admin") else {}),
                     "ingredients": [{"nom": ci.ingredient.nom if ci.ingredient else "Ingrédient",
                                      "type_saisie": ci.ingredient.type_saisie if ci.ingredient else "quantite",
                                      "quantite": float(ci.quantite or 0), "unite": ci.unite,
-                                     "prix_choisi": ci.prix_choisi or 0}
+                                     "prix_choisi": ci.prix_choisi or 0,
+                                     "prix_achat_fcfa": ci.prix_achat_fcfa,
+                                     **({"benefice_total": None if ci.prix_achat_fcfa is None else ((ci.prix_choisi or 0) - ci.prix_achat_fcfa) * l.quantite}
+                                        if user.role in ("admin", "super_admin") else {})}
                                     for ci in (l.ingredients_cmd or [])]}
                    for l in (c.lignes or [])],
         "payee_at": c.payee_at.isoformat() if c.payee_at else None,
@@ -1300,15 +1347,18 @@ def marquer_commande_prete(cmd_id: UUID, db: Session = Depends(get_db), user=Dep
     """L'agent/admin marque une commande payée comme préparée → alerte livreurs + admins + client."""
     c = _scope_cmd(db.query(Commande), user).filter(Commande.id == cmd_id).first()
     if not c: raise HTTPException(404, "Commande introuvable")
-    if c.statut == "prete":
+    if c.prete_at or c.statut == "prete":
         return {"ok": True, "message": "Déjà marquée prête"}
-    if c.statut not in ("payee", "a_encaisser"):
-        raise HTTPException(409, f"Impossible : la commande est au statut « {c.statut} » (payée ou à encaisser requis)")
-    c.statut = "prete"; c.prete_at = datetime.utcnow(); c.preparee_par_id = user.id
+    if c.statut not in ("payee", "a_encaisser", "assignee", "en_cours_marche"):
+        raise HTTPException(409, f"Impossible : la commande est au statut « {c.statut} » (préparation terminée uniquement avant le départ en livraison)")
+    if c.statut in ("payee", "a_encaisser") and not c.livreur_id:
+        c.statut = "prete"
+    c.prete_at = datetime.utcnow(); c.preparee_par_id = user.id
     marche = c.point_achat.nom if c.point_achat else "le marché"
 
     # 1. Alerter les livreurs disponibles et vérifiés
-    livreurs = (db.query(Livreur).join(Utilisateur, Livreur.utilisateur_id == Utilisateur.id)
+    livreurs = (db.query(Livreur).filter(Livreur.id == c.livreur_id).all() if c.livreur_id else
+                db.query(Livreur).join(Utilisateur, Livreur.utilisateur_id == Utilisateur.id)
                 .filter(Livreur.statut == "disponible", Livreur.est_verifie == True,
                         Utilisateur.deleted_at.is_(None)).all())
     for liv in livreurs:
@@ -1323,7 +1373,7 @@ def marquer_commande_prete(cmd_id: UUID, db: Session = Depends(get_db), user=Dep
                                           Utilisateur.id != user.id).all():
         db.add(Notification(destinataire_id=adm.id, type="commande_prete",
                             titre=f"Commande {c.numero} prête au {marche}",
-                            corps=f"{user.nom_complet} a terminé la préparation — en attente d'un livreur.",
+                            corps=f"{user.nom_complet} a terminé la préparation — " + ("le livreur affecté a été alerté." if c.livreur_id else "en attente d'un livreur."),
                             donnees_json={"commande_id": str(c.id), "numero": c.numero, "marche": marche}))
 
     # 3. Informer le client
@@ -1540,6 +1590,22 @@ def admin_toggle_verif(livreur_id: UUID, db: Session = Depends(get_db), _=Depend
     if liv.est_verifie: liv.verifie_at = datetime.utcnow()
     db.commit()
     return {"ok": True, "est_verifie": liv.est_verifie}
+
+@admin_router.get("/stats/benefices")
+def admin_stats_benefices(jours: int = Query(30, ge=1, le=366), db: Session = Depends(get_db), user=Depends(get_current_admin)):
+    from datetime import timezone
+    maintenant = datetime.now(timezone.utc)
+    debut = (maintenant + timedelta(hours=1)).date() - timedelta(days=2 * jours - 1)
+    borne = datetime.combine(debut, datetime.min.time()) - timedelta(hours=1)
+    commandes = (_scope_cmd(db.query(Commande), user)
+        .filter(or_(
+            (Commande.statut == 'livree') & (Commande.livree_at >= borne),
+            Commande.statut.in_(['payee', 'a_encaisser', 'prete', 'assignee', 'en_cours_marche', 'en_livraison'])))
+        .options(selectinload(Commande.lignes).joinedload(CommandeLigne.produit),
+                 selectinload(Commande.lignes).selectinload(CommandeLigne.ingredients_cmd)
+                     .joinedload(CommandeIngredient.ingredient)).all())
+    return statistiques_benefices(commandes, jours, maintenant)
+
 
 @admin_router.get("/stats/commandes")
 def admin_stats_commandes(db: Session = Depends(get_db), user=Depends(get_current_staff)):

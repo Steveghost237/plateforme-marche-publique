@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Any
 from datetime import datetime, date
 from uuid import UUID
@@ -134,7 +134,13 @@ class ProduitListOut(BaseModel):
 class ProduitOut(ProduitListOut):
     ingredients: List[IngredientOut] = []
 
-class ProduitCreateIn(BaseModel):
+class PrixAchatIn(BaseModel):
+    prix_achat_fcfa: Optional[int] = Field(default=None, ge=0)
+
+class IngredientStaffOut(IngredientOut):
+    prix_achat_fcfa: Optional[int] = None
+
+class ProduitCreateIn(PrixAchatIn):
     section_id: UUID
     nom: str
     slug: str

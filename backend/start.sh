@@ -2,6 +2,7 @@
 set -e
 
 echo "=== Demarrage ComeBuy API ==="
+python migrate_prix_achat.py
 
 # 1. Créer les tables + comptes de base (idempotent)
 echo "[1/3] Initialisation tables et comptes..."

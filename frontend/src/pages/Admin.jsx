@@ -5,6 +5,7 @@ import api from '../utils/api'
 import { useAuth } from '../store'
 import BoutonLangue from '../components/common/BoutonLangue'
 import AvatarUpload from '../components/common/AvatarUpload'
+import BeneficesPanel from '../components/common/BeneficesPanel'
 
 const MENU = [
   { to:'/admin',                 icon:<LayoutDashboard size={16}/>, label:'Dashboard',      group:'principal' },
@@ -197,6 +198,8 @@ export function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      <BeneficesPanel/>
 
       {/* Commandes récentes */}
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
