@@ -68,3 +68,8 @@ logs/
 *.bak
 *.tmp
 *.orig
+
+# Rapports locaux & uploads utilisateurs
+Rapport_hebdomadaire_*.docx
+gen_rapport_hebdo.py
+backend/uploads/avatars/
