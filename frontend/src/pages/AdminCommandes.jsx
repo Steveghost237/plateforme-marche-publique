@@ -5,6 +5,7 @@ import api from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
+import { uniteLabel } from '../utils/unites'
 
 const STATUTS = [
   { val: '', label: 'Tous' },
@@ -465,7 +466,7 @@ export default function AdminCommandes() {
                               <li key={j} className="text-xs text-gray-500 flex justify-between">
                                 <span>• {ci.nom}
                                   {ci.type_saisie !== 'prix' && (ci.quantite || 0) > 0 && (
-                                    <span className="text-gray-400"> — {ci.quantite} {ci.unite !== 'unite' ? ci.unite : ''}</span>
+                                    <span className="text-gray-400"> — {ci.quantite} {uniteLabel(ci.unite, ci.quantite)}</span>
                                   )}
                                 </span>
                                 <span className="text-amber-600/80">{ci.prix_choisi > 0 ? `${ci.prix_choisi.toLocaleString()} F` : 'inclus'}</span>

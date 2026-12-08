@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Plus, X, Pencil, Check } from 'lucide-react'
+import { UNITES } from '../../utils/unites'
 
 const VIDELIGNE = { nom:'', unite:'g', type_saisie:'quantite',
                     quantite_defaut:100, quantite_min:0, quantite_max:'',
                     prix_defaut_fcfa:0, prix_min_fcfa:0, prix_max_fcfa:'', est_obligatoire:false }
-const UNITES = [ ['g','grammes (g)'], ['cl','centilitres (cl)'], ['pcs','pièces (pcs)'], ['unite','unité'] ]
 
 function toNum(v) { const n = parseFloat(v); return isNaN(n) ? null : n }
 

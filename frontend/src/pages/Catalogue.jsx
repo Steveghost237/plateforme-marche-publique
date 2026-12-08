@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import api, { getImageUrl, apiErr } from '../utils/api'
 import { usePanier, useAuth } from '../store'
 import IngredientEditor from '../components/common/IngredientEditor'
+import { uniteLabel } from '../utils/unites'
 import SafeImg from '../components/common/SafeImg'
 import Breadcrumb from '../components/common/Breadcrumb'
 import SEO from '../components/common/SEO'
@@ -987,7 +988,7 @@ export function ProduitDetail() {
                                 min={qMin}
                                 max={qMax}
                                 step={ing.unite === 'g' ? Math.min(50, Math.max(10, Math.round((qMax - qMin) / 10)))
-                                     : ing.unite === 'kg' ? Math.min(0.5, Math.max(0.05, (qMax - qMin) / 4))
+                                     : (ing.unite === 'kg' || ing.unite === 'L') ? Math.min(0.5, Math.max(0.05, (qMax - qMin) / 4))
                                      : (ing.unite === 'cl' || ing.unite === 'ml') ? Math.min(5, Math.max(1, Math.round((qMax - qMin) / 10)))
                                      : 1}
                                 value={curQte}
@@ -1034,11 +1035,11 @@ export function ProduitDetail() {
                               `}</style>
                             </div>
                             <div className="flex justify-between text-xs text-gray-400 mt-2">
-                              <span className="text-gray-400">{qMin} {ing.unite !== 'unite' ? ing.unite : ''}</span>
+                              <span className="text-gray-400">{qMin} {uniteLabel(ing.unite, qMin)}</span>
                               <span className="font-bold text-[#0D2137] bg-amber-50 px-2 py-0.5 rounded">
-                                {curQte} {ing.unite !== 'unite' ? ing.unite : ''}
+                                {curQte} {uniteLabel(ing.unite, curQte)}
                               </span>
-                              <span className="text-gray-400">{qMax} {ing.unite !== 'unite' ? ing.unite : ''}</span>
+                              <span className="text-gray-400">{qMax} {uniteLabel(ing.unite, qMax)}</span>
                             </div>
                           </div>
                         )}

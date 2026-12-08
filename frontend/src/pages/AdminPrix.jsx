@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import api, { getImageUrl } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 import IngredientEditor from '../components/common/IngredientEditor'
+import { UNITES } from '../utils/unites'
 
 const SECTION_EMOJI = {
   menus_ingredients: '🥘', fruits: '🍊', boissons: '🥤', boulangerie: '🍞',
@@ -748,8 +749,7 @@ export default function AdminPrix() {
                               {ingVal.type_saisie !== 'prix' ? (
                                 <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-purple-400 bg-white"
                                   value={ingVal.unite} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
-                                  <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
-                                  <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
+                                  {UNITES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                                 </select>
                               ) : <div className="flex items-center justify-center text-[10px] text-gray-300 font-bold">— sans unité —</div>}
                             </div>
@@ -818,8 +818,7 @@ export default function AdminPrix() {
                         {ingVal.type_saisie !== 'prix' ? (
                           <select className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs bg-white"
                             value={ingVal.unite || 'g'} onChange={e=>setIngVal(v=>({...v,unite:e.target.value}))}>
-                            <option value="g">grammes (g)</option><option value="cl">centilitres (cl)</option>
-                            <option value="pcs">pièces (pcs)</option><option value="unite">unité</option>
+                            {UNITES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                           </select>
                         ) : <div className="flex items-center justify-center text-[10px] text-gray-300 font-bold">— sans unité —</div>}
                       </div>
