@@ -275,7 +275,8 @@ export function MesCommandes() {
         await api.post(`/commandes/${payCmd.id}/payer`)
       }
       setPayCmd(null)
-      setCommandes(prev => prev.map(c => c.id === payCmd.id ? { ...c, statut: 'payee' } : c))
+      const nouveauStatut = payMode === 'especes' ? 'a_encaisser' : 'payee'
+      setCommandes(prev => prev.map(c => c.id === payCmd.id ? { ...c, statut: nouveauStatut } : c))
       toast.success('Paiement confirmé !')
     } catch(err) {
       toast.error(err.message || err.response?.data?.detail || 'Paiement impossible')
@@ -287,6 +288,7 @@ export function MesCommandes() {
     prix_a_confirmer:    { label:'Prix en cours', emoji:'💰', bg:'bg-purple-50', text:'text-purple-600' },
     en_attente_paiement: { label:'En attente',  emoji:'⏳',  bg:'bg-amber-50', text:'text-amber-600' },
     payee:               { label:'Payée',       emoji:'✅',  bg:'bg-blue-50',  text:'text-blue-600'  },
+    a_encaisser:         { label:'À encaisser', emoji:'💵',  bg:'bg-orange-50', text:'text-orange-600' },
     prete:               { label:'Prête',       emoji:'🛍️',  bg:'bg-emerald-50', text:'text-emerald-600' },
     assignee:            { label:'Assignée',    emoji:'🛕',  bg:'bg-blue-50',  text:'text-blue-600'  },
     en_cours_marche:     { label:'Au marché',   emoji:'🛍️',  bg:'bg-blue-50',  text:'text-blue-600'  },
@@ -295,7 +297,7 @@ export function MesCommandes() {
     annulee:             { label:'Annulée',     emoji:'❌',  bg:'bg-red-50',   text:'text-red-500'   },
   }
 
-  const isActive = (s) => ['payee','prete','assignee','en_cours_marche','en_livraison'].includes(s)
+  const isActive = (s) => ['payee','a_encaisser','prete','assignee','en_cours_marche','en_livraison'].includes(s)
 
   const FILTRES = [
     { val:'tous',                label:'Toutes' },

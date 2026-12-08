@@ -336,6 +336,11 @@ export function LiveurDashboard() {
                       <span className="text-gray-500">Montant commande</span>
                       <span className="font-bold text-navy text-base">{c.total_fcfa?.toLocaleString()} F</span>
                     </div>
+                    {['especes','cash'].includes(c.mode_paiement) && (
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-orange-700 flex items-center gap-1.5">
+                        💵 À encaisser en espèces : {(c.total_fcfa || 0).toLocaleString()} F auprès du client
+                      </div>
+                    )}
 
                     {/* Bouton action suivante */}
                     {nextStatut && (
@@ -409,6 +414,9 @@ export function LiveurDashboard() {
                       <p className="font-bold text-amber-500 text-lg">{c.total_fcfa?.toLocaleString()} F</p>
                       {c.distance_km != null && (
                         <p className="text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full">📍 {c.distance_km} km</p>
+                      )}
+                      {['especes','cash'].includes(c.mode_paiement) && (
+                        <p className="text-[10px] font-bold text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded-full mt-1">💵 à encaisser</p>
                       )}
                     </div>
                   </div>
@@ -544,7 +552,12 @@ export function LiveurDashboard() {
                     {detail.avantage.type === 'produit' && ` (−${(detail.avantage.valeur || 0).toLocaleString()} F)`}
                   </div>
                 )}
-                <div className="flex justify-between font-bold text-navy text-sm pt-1 border-t border-gray-100"><span>Total encaissé</span><span className="text-amber-500">{(detail.total_fcfa || 0).toLocaleString()} F</span></div>
+                {['especes','cash'].includes(detail.mode_paiement) && (
+                  <div className="bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 text-xs text-orange-700 font-semibold">
+                    💵 Paiement en espèces : encaissez <strong>{(detail.total_fcfa || 0).toLocaleString()} F</strong> auprès du client à la livraison.
+                  </div>
+                )}
+                <div className="flex justify-between font-bold text-navy text-sm pt-1 border-t border-gray-100"><span>{['especes','cash'].includes(detail.mode_paiement) ? 'À encaisser' : 'Total encaissé'}</span><span className="text-amber-500">{(detail.total_fcfa || 0).toLocaleString()} F</span></div>
                 <div className="flex justify-between text-xs text-green-600 font-semibold"><span>Votre gain</span><span>+{(detail.gain_fcfa || 0).toLocaleString()} F</span></div>
               </div>
               {/* Avis client */}

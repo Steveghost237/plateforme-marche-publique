@@ -132,10 +132,14 @@ export default function SuiviCommande() {
   )
   if (!commande) return null
 
-  const statutIdx = getStatutIndex(commande.statut)
+  // « a_encaisser » = commande espèces confirmée : même position que « payee »
+  // dans la timeline + info spécifique (le client paie à la livraison)
+  const statutNorm = commande.statut === 'a_encaisser' ? 'payee' : commande.statut
+  const isCash = commande.statut === 'a_encaisser' || (['especes','cash'].includes(commande.mode_paiement) && commande.statut !== 'livree')
+  const statutIdx = getStatutIndex(statutNorm)
   const isLivree  = commande.statut === 'livree'
   const isAnnulee = commande.statut === 'annulee'
-  const currentStep = STATUTS_TIMELINE.find(s => s.key === commande.statut)
+  const currentStep = STATUTS_TIMELINE.find(s => s.key === statutNorm)
   const showGPS = ['assignee', 'en_cours_marche', 'en_livraison'].includes(commande.statut)
 
   return (
@@ -158,6 +162,16 @@ export default function SuiviCommande() {
               {isLivree ? '✅ Livré' : isAnnulee ? '❌ Annulé' : '🔄 En cours'}
             </div>
           </div>
+
+          {/* Bandeau espèces : le client paie cash à la livraison */}
+          {isCash && !isLivree && !isAnnulee && (
+            <div className="bg-orange-500/20 border border-orange-400/30 rounded-xl px-3 py-2 mb-3 flex items-center gap-2">
+              <span className="text-base">💵</span>
+              <p className="text-orange-200 text-xs font-semibold">
+                À payer en espèces à la livraison : <strong>{(commande.total_fcfa || 0).toLocaleString()} F</strong>
+              </p>
+            </div>
+          )}
 
           {/* ETA bar */}
           {showGPS && (

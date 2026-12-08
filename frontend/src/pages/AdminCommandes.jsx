@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Package, Search, ChevronLeft, ChevronRight, Eye, UserPlus, X, Clock, Truck, CheckCircle, XCircle, ShoppingBag, CreditCard, ShoppingBasket, Store } from 'lucide-react'
+import { Package, Search, ChevronLeft, ChevronRight, Eye, UserPlus, X, Clock, Truck, CheckCircle, XCircle, ShoppingBag, CreditCard, ShoppingBasket, Store, Banknote } from 'lucide-react'
 import api from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
@@ -11,6 +11,7 @@ const STATUTS = [
   { val: 'prix_a_confirmer', label: 'Prix à fixer' },
   { val: 'en_attente_paiement', label: 'En attente' },
   { val: 'payee', label: 'Payée' },
+  { val: 'a_encaisser', label: '💵 À encaisser' },
   { val: 'prete', label: 'Prête' },
   { val: 'assignee', label: 'Assignée' },
   { val: 'en_cours_marche', label: 'Au marché' },
@@ -23,6 +24,7 @@ const STATUT_STYLE = {
   prix_a_confirmer: 'bg-purple-50 text-purple-700',
   en_attente_paiement: 'bg-yellow-50 text-yellow-700',
   payee: 'bg-blue-50 text-blue-700',
+  a_encaisser: 'bg-orange-50 text-orange-700',
   prete: 'bg-emerald-50 text-emerald-700',
   assignee: 'bg-indigo-50 text-indigo-700',
   en_cours_marche: 'bg-orange-50 text-orange-700',
@@ -34,7 +36,7 @@ const STATUT_STYLE = {
 
 const STATUT_LABEL = {
   prix_a_confirmer: 'prix à fixer',
-  en_attente_paiement: 'en attente paiement', payee: 'payée', prete: 'prête',
+  en_attente_paiement: 'en attente paiement', payee: 'payée', a_encaisser: 'à encaisser', prete: 'prête',
   assignee: 'assignée', en_cours_marche: 'au marché', en_livraison: 'en livraison',
   livree: 'livrée', annulee: 'annulée', brouillon: 'brouillon',
 }
@@ -43,6 +45,7 @@ const STATUT_ICON = {
   prix_a_confirmer: <Package size={14} />,
   en_attente_paiement: <CreditCard size={14} />,
   payee: <CheckCircle size={14} />,
+  a_encaisser: <Banknote size={14} />,
   prete: <ShoppingBasket size={14} />,
   assignee: <UserPlus size={14} />,
   en_cours_marche: <ShoppingBag size={14} />,
@@ -185,7 +188,7 @@ export default function AdminCommandes() {
   // Stats rapides
   const stats = [
     { label: 'Total', val: commandes.length, icon: <Package size={18} />, color: 'bg-navy/10 text-navy' },
-    { label: 'Payées', val: commandes.filter(c => c.statut === 'payee').length, icon: <CreditCard size={18} />, color: 'bg-blue-50 text-blue-600' },
+    { label: 'Confirmées', val: commandes.filter(c => ['payee','a_encaisser'].includes(c.statut)).length, icon: <CreditCard size={18} />, color: 'bg-blue-50 text-blue-600' },
     { label: 'En livraison', val: commandes.filter(c => c.statut === 'en_livraison').length, icon: <Truck size={18} />, color: 'bg-cyan-50 text-cyan-700' },
     { label: 'Livrées', val: commandes.filter(c => c.statut === 'livree').length, icon: <CheckCircle size={18} />, color: 'bg-green-50 text-green-600' },
   ]
@@ -264,6 +267,11 @@ export default function AdminCommandes() {
                     <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${STATUT_STYLE[c.statut] || 'bg-gray-100 text-gray-500'}`}>
                       {STATUT_ICON[c.statut]} {STATUT_LABEL[c.statut] || c.statut?.replace(/_/g, ' ')}
                     </span>
+                    {['especes','cash'].includes(c.mode_paiement) && !['livree','annulee'].includes(c.statut) && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 mt-1" title="Paiement en espèces à la livraison — le livreur doit collecter le cash">
+                        <Banknote size={11} /> à encaisser
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-3 text-gray-500 text-xs">{c.livreur_nom || <span className="text-gray-300">Non assigné</span>}</td>
                   <td className="px-5 py-3 text-gray-400 text-xs">
@@ -281,13 +289,13 @@ export default function AdminCommandes() {
                           <Store size={15} />
                         </button>
                       )}
-                      {c.statut === 'payee' && (
+                      {['payee','a_encaisser'].includes(c.statut) && (
                         <button onClick={() => marquerPrete(c)}
                           className="p-1.5 rounded-lg hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 transition-colors" title="Marquer prête (commande préparée)">
                           <ShoppingBasket size={15} />
                         </button>
                       )}
-                      {['payee','prete'].includes(c.statut) && (
+                      {['payee','prete','a_encaisser'].includes(c.statut) && (
                         <button onClick={() => setModal({ type: 'assign', commande: c })}
                           className="p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-600 transition-colors" title="Assigner livreur">
                           <UserPlus size={15} />
@@ -402,6 +410,9 @@ export default function AdminCommandes() {
                 ['Montant', `${modal.commande.total_fcfa?.toLocaleString()} FCFA`],
                 ['Sous-total', `${modal.commande.sous_total_fcfa?.toLocaleString()} FCFA`],
                 ['Frais livraison', `${modal.commande.frais_livraison?.toLocaleString()} FCFA`],
+                ['Paiement', detailFull?.a_encaisser
+                  ? `💵 Espèces — ${detailFull.total_fcfa?.toLocaleString()} F à encaisser à la livraison`
+                  : ({especes:'Espèces', cash:'Espèces', mtn_mobile_money:'MTN MoMo', orange_money:'Orange Money', stripe:'Carte (Stripe)', paypal:'PayPal'}[detailFull?.mode_paiement || modal.commande.mode_paiement] || null)],
                 ['Créneau', modal.commande.creneau],
                 ['Date livraison', modal.commande.date_livraison],
                 ['Livreur', modal.commande.livreur_nom || 'Non assigné'],
@@ -468,9 +479,9 @@ export default function AdminCommandes() {
                 </div>
               )}
             </div>
-            {['payee','prete'].includes(modal.commande.statut) && (
+            {['payee','prete','a_encaisser'].includes(modal.commande.statut) && (
               <div className="p-5 border-t border-gray-100 space-y-2">
-                {modal.commande.statut === 'payee' && (
+                {['payee','a_encaisser'].includes(modal.commande.statut) && (
                   <button onClick={() => { marquerPrete(modal.commande); setModal(null) }}
                     className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold hover:bg-emerald-600 transition-colors">
                     <ShoppingBasket size={16} /> Marquer prête (commande préparée)

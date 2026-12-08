@@ -739,10 +739,17 @@ def confirmer_paiement(cmd_id: UUID, db: Session = Depends(get_db), user=Depends
     cmd = db.query(Commande).filter(Commande.id == cmd_id, Commande.client_id == user.id).first()
     if not cmd: raise HTTPException(404)
     pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
-    if pmt: pmt.statut = "confirme"; pmt.confirme_at = datetime.utcnow()
-    cmd.statut = "payee"; cmd.payee_at = datetime.utcnow()
+    # Espèces à la livraison : la commande est confirmée mais l'argent n'est pas
+    # encore encaissé — statut dédié « a_encaisser » (le livreur collecte le cash).
+    cash = bool(pmt and (pmt.mode or "") in ("especes", "cash"))
+    if pmt:
+        pmt.statut = "a_encaisser" if cash else "confirme"
+        pmt.confirme_at = None if cash else datetime.utcnow()
+    cmd.statut = "a_encaisser" if cash else "payee"; cmd.payee_at = datetime.utcnow()
+    corps_notif = (f"Commande {cmd.numero} confirmée — {cmd.total_fcfa:,} F à payer en espèces à la livraison."
+                   if cash else f"Commande {cmd.numero} confirmée.")
     db.add(Notification(destinataire_id=user.id, type="commande_confirmee",
-                        titre="Commande confirmée !", corps=f"Commande {cmd.numero} confirmée.",
+                        titre="Commande confirmée !", corps=corps_notif,
                         donnees_json={"commande_id": str(cmd_id)}))
     db.commit()
     # Email de confirmation/facture au client (ne bloque jamais la réponse)
@@ -872,8 +879,9 @@ def cmd_disponibles(db: Session = Depends(get_db), user=Depends(get_current_user
     livreur = db.query(Livreur).filter(Livreur.utilisateur_id == user.id).first()
     cmds = (db.query(Commande)
             .options(joinedload(Commande.client), joinedload(Commande.adresse),
-                     joinedload(Commande.point_achat), joinedload(Commande.preparee_par))
-            .filter(Commande.statut.in_(["payee", "prete"]))
+                     joinedload(Commande.point_achat), joinedload(Commande.preparee_par),
+                     joinedload(Commande.paiements))
+            .filter(Commande.statut.in_(["payee", "prete", "a_encaisser"]))
             .order_by(Commande.prete_at.desc().nullslast(), Commande.created_at).limit(20).all())
 
     # Position actuelle du livreur pour calculer les distances marché
@@ -912,6 +920,7 @@ def cmd_disponibles(db: Session = Depends(get_db), user=Depends(get_current_user
             "client_telephone2": c.client.telephone_secondaire if c.client else None,
             "adresse_quartier": c.adresse.quartier   if c.adresse else None,
             "adresse_ville":    c.adresse.ville       if c.adresse else None,
+            "mode_paiement":    c.paiements[0].mode if c.paiements else None,
             "created_at": c.created_at.isoformat() if c.created_at else None,
         })
     return result
@@ -923,7 +932,8 @@ def cmd_en_cours(db: Session = Depends(get_db), user=Depends(get_current_user)):
     if not livreur: raise HTTPException(404, "Profil livreur introuvable")
     cmds = (db.query(Commande)
             .options(joinedload(Commande.client), joinedload(Commande.adresse),
-                     joinedload(Commande.point_achat), joinedload(Commande.preparee_par))
+                     joinedload(Commande.point_achat), joinedload(Commande.preparee_par),
+                     joinedload(Commande.paiements))
             .filter(
                 Commande.livreur_id == livreur.id,
                 Commande.statut.in_(["assignee", "en_cours_marche", "en_livraison"])
@@ -953,6 +963,7 @@ def cmd_en_cours(db: Session = Depends(get_db), user=Depends(get_current_user)):
             "adresse_ville":    c.adresse.ville       if c.adresse else None,
             "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,
             "frais_livraison": c.frais_livraison,
+            "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "avantage": _avantage_info(c.id, db),
         })
     return result
@@ -962,7 +973,7 @@ def accepter(cmd_id: UUID, db: Session = Depends(get_db), user=Depends(get_curre
     livreur = db.query(Livreur).filter(Livreur.utilisateur_id == user.id).first()
     if not livreur: raise HTTPException(404, "Profil livreur introuvable")
     cmd = db.query(Commande).filter(Commande.id == cmd_id,
-                                    Commande.statut.in_(["payee", "prete"])).first()
+                                    Commande.statut.in_(["payee", "prete", "a_encaisser"])).first()
     if not cmd: raise HTTPException(404, "Commande indisponible")
     cmd.livreur_id = livreur.id; cmd.statut = "assignee"; cmd.assignee_at = datetime.utcnow()
     livreur.statut = "occupe"
@@ -1003,6 +1014,11 @@ def changer_statut(cmd_id: UUID, body: dict = None, db: Session = Depends(get_db
     elif nouveau == "livree":
         cmd.livree_at = datetime.utcnow(); livreur.statut = "disponible"
         livreur.total_livraisons = (livreur.total_livraisons or 0) + 1
+        # Espèces à la livraison : le livreur vient de collecter le cash
+        pmt = db.query(Paiement).filter(Paiement.commande_id == cmd.id,
+                                      Paiement.statut == "a_encaisser").first()
+        if pmt:
+            pmt.statut = "confirme"; pmt.confirme_at = datetime.utcnow()
         _crediter_points_livraison(cmd, db)
     msgs = {"en_cours_marche": ("Livreur au marché 🛒","Vos courses sont en cours !"),
             "en_livraison": ("En route vers vous 🛵","Votre commande arrive !"),
@@ -1147,8 +1163,16 @@ def dashboard(db: Session = Depends(get_db), user=Depends(get_current_staff)):
 
 @admin_router.get("/commandes")
 def admin_commandes(page: int = 1, statut: str = None, db: Session = Depends(get_db), user=Depends(get_current_staff)):
-    q = _scope_cmd(db.query(Commande), user).options(joinedload(Commande.client), joinedload(Commande.livreur).joinedload(Livreur.utilisateur))
-    if statut: q = q.filter(Commande.statut == statut)
+    q = _scope_cmd(db.query(Commande), user).options(joinedload(Commande.client),
+                  joinedload(Commande.livreur).joinedload(Livreur.utilisateur),
+                  joinedload(Commande.paiements))
+    # « a_encaisser » = cash pas encore collecté : filtrer sur le paiement, pas le
+    # statut commande (elle avance : prête → assignée → en livraison, cash toujours dû)
+    if statut == "a_encaisser":
+        q = q.join(Paiement, Paiement.commande_id == Commande.id) \
+             .filter(Paiement.statut == "a_encaisser")
+    elif statut:
+        q = q.filter(Commande.statut == statut)
     cmds = q.order_by(Commande.created_at.desc()).offset((page-1)*20).limit(20).all()
     result = []
     for c in cmds:
@@ -1157,6 +1181,7 @@ def admin_commandes(page: int = 1, statut: str = None, db: Session = Depends(get
             "id": str(c.id), "numero": c.numero, "statut": c.statut,
             "total_fcfa": c.total_fcfa, "sous_total_fcfa": c.sous_total_fcfa,
             "frais_livraison": c.frais_livraison, "creneau": c.creneau,
+            "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "date_livraison": str(c.date_livraison) if c.date_livraison else None,
             "client_nom": c.client.nom_complet if c.client else None,
             "client_telephone": c.client.telephone if c.client else None,
@@ -1232,6 +1257,8 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
         "livree_at": c.livree_at.isoformat() if c.livree_at else None,
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "avantage": _avantage_info(c.id, db),
+        "mode_paiement": (c.paiements[0].mode if c.paiements else None),
+        "a_encaisser": any(p.statut == "a_encaisser" for p in (c.paiements or [])),
     }
 
 @admin_router.put("/commandes/{cmd_id}/confirmer-prix")
@@ -1275,8 +1302,8 @@ def marquer_commande_prete(cmd_id: UUID, db: Session = Depends(get_db), user=Dep
     if not c: raise HTTPException(404, "Commande introuvable")
     if c.statut == "prete":
         return {"ok": True, "message": "Déjà marquée prête"}
-    if c.statut != "payee":
-        raise HTTPException(409, f"Impossible : la commande est au statut « {c.statut} » (payée requis)")
+    if c.statut not in ("payee", "a_encaisser"):
+        raise HTTPException(409, f"Impossible : la commande est au statut « {c.statut} » (payée ou à encaisser requis)")
     c.statut = "prete"; c.prete_at = datetime.utcnow(); c.preparee_par_id = user.id
     marche = c.point_achat.nom if c.point_achat else "le marché"
 
@@ -1848,6 +1875,7 @@ def historique_livreur(db: Session = Depends(get_db), user=Depends(get_current_u
         "note_client": c.evaluation.note if c.evaluation else None,
         "avis_client": c.evaluation.commentaire if c.evaluation else None,
         "avantage": _avantage_info(c.id, db),
+        "mode_paiement": c.paiements[0].mode if c.paiements else None,
     } for c in cmds]
 
 # ══════════════════════════════════════════════
