@@ -14,7 +14,7 @@ import httpx
 INFOBIP_API_KEY = os.environ.get("INFOBIP_API_KEY", "")
 INFOBIP_BASE_URL = os.environ.get("INFOBIP_BASE_URL", "https://api.infobip.com")
 SMS_SENDER = os.environ.get("SMS_SENDER", "MarcheCM")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://comebuy.vercel.app")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://comebuy.shop")
 
 
 async def envoyer_sms(telephone: str, message: str) -> dict:
