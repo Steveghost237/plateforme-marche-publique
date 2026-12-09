@@ -4,6 +4,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/sitemap-produits.xml",
+      "destination": "https://comebuy-api.onrender.com/api/sitemap-produits.xml"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

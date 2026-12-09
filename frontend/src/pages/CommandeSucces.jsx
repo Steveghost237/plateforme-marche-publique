@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { Check, XCircle, Loader2, ArrowRight, Smartphone, Phone } from 'lucide-react'
 import api, { apiErr } from '../utils/api'
+import { trackPurchase } from '../utils/analytics'
 import { usePanier } from '../store'
 import { useT } from '../store/langStore'
 
@@ -17,6 +18,12 @@ export default function CommandeSucces() {
       const keys = (po?.lignes || []).map(l => l.key || l.produit?.id).filter(Boolean)
       if (keys.length > 0) removeKeys(keys)
       else clear()
+      // Événement GA4 « purchase » — une seule fois par commande
+      if (po?.id && !po?._tracked) {
+        trackPurchase(po.id, po.lignes)
+        po._tracked = true
+        sessionStorage.setItem('pending_order', JSON.stringify(po))
+      }
     } catch { clear() }
   }
   const t = useT()

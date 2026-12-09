@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, or_
 from uuid import UUID
@@ -786,3 +787,27 @@ def vider_panier(db: Session = Depends(get_db), user=Depends(get_current_user)):
     db.query(PanierItem).filter(PanierItem.utilisateur_id == user.id).delete()
     db.commit()
     return {"ok": True}
+
+# ──────────────────────────────────────────────
+# SEO : sitemap des pages produit (relais Vercel /sitemap-produits.xml)
+# ──────────────────────────────────────────────
+seo_router = APIRouter(tags=["SEO"])
+
+@seo_router.get("/sitemap-produits.xml")
+def sitemap_produits(db: Session = Depends(get_db)):
+    """Sitemap dynamique des produits actifs — indexation Google des fiches."""
+    base = os.getenv("FRONTEND_URL", "https://comebuy.shop").rstrip("/")
+    produits = db.query(Produit).filter(
+        Produit.est_actif == True, Produit.deleted_at == None
+    ).all()
+    urls = []
+    for p in produits:
+        lastmod = f"\n    <lastmod>{p.updated_at.date().isoformat()}</lastmod>" if p.updated_at else ""
+        urls.append(
+            f'  <url>\n    <loc>{base}/produit/{p.slug}</loc>{lastmod}\n'
+            f'    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>'
+        )
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+           + "\n".join(urls) + "\n</urlset>\n")
+    return Response(content=xml, media_type="application/xml")

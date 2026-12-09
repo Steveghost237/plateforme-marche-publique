@@ -13,3 +13,4 @@ Disallow: /sondage/
 Disallow: /mot-de-passe-oublie
 
 Sitemap: https://comebuy.shop/sitemap.xml
+Sitemap: https://comebuy.shop/sitemap-produits.xml

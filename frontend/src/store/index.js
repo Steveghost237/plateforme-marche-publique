@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import api from '../utils/api'
+import { trackAddToCart } from '../utils/analytics'
 
 export { useLang } from './langStore'
 
@@ -46,6 +47,7 @@ export const usePanier = create(persist((set, get) => ({
     } else {
       set({ lignes: [...lignes, { produit, quantite, prixUnit, ingredients, note, key: k, selected: true }] })
     }
+    trackAddToCart(produit, quantite, prixUnit)
   },
   // Article personnalisé (section "Ma Liste") — chaque ligne reste distincte
   addCustom: (produit, { nom, quantite = 1, prixUnit = 0 }) => {
@@ -53,6 +55,7 @@ export const usePanier = create(persist((set, get) => ({
     set(s => ({ lignes: [...s.lignes, {
       produit, quantite, prixUnit, ingredients: [], note: nom, key, custom: true, selected: true,
     }] }))
+    trackAddToCart(produit, quantite, prixUnit)
   },
   // Sélection au checkout : le client choisit quels articles commander
   toggleSelect: (id) => set(s => ({ lignes: s.lignes.map(l =>

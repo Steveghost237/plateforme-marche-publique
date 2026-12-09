@@ -1,6 +1,7 @@
 // src/App.jsx
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Suspense, useEffect } from 'react'
+import { trackPageView } from './utils/analytics'
 import Navbar from './components/common/Navbar'
 import Footer from './components/common/Footer'
 import Accueil from './pages/Accueil'
@@ -83,8 +84,10 @@ function PublicLayout({ children }) {
 
 export default function App() {
   const { fetchMe, isAuth } = useAuth()
+  const location = useLocation()
 
   useEffect(() => { if (isAuth) fetchMe() }, [])
+  useEffect(() => { trackPageView(location.pathname + location.search) }, [location.pathname, location.search])
 
   return (
     <Suspense fallback={<Spinner/>}>

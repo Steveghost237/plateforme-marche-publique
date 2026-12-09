@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 
-export default function SEO({ title, description }) {
+const BASE = 'ComeBuy (Marché·CM)'
+
+export default function SEO({ title, description, image, url, jsonLd }) {
   useEffect(() => {
-    const base = 'Marché·CM'
-    document.title = title ? `${title} — ${base}` : `${base} — Livraison à domicile Cameroun`
+    document.title = title ? `${title} — ${BASE}` : `${BASE} — Livraison à domicile Cameroun`
 
     const setMeta = (name, content) => {
       let el = document.querySelector(`meta[name="${name}"]`) || document.querySelector(`meta[property="${name}"]`)
@@ -20,9 +21,32 @@ export default function SEO({ title, description }) {
       setMeta('og:description', description)
     }
     if (title) {
-      setMeta('og:title', `${title} — ${base}`)
+      setMeta('og:title', `${title} — ${BASE}`)
     }
-  }, [title, description])
+    if (image) {
+      setMeta('og:image', image)
+      setMeta('twitter:image', image)
+    }
+    if (url) {
+      setMeta('og:url', url)
+      let link = document.querySelector('link[rel="canonical"]')
+      if (!link) {
+        link = document.createElement('link')
+        link.setAttribute('rel', 'canonical')
+        document.head.appendChild(link)
+      }
+      link.setAttribute('href', url)
+    }
+
+    let script
+    if (jsonLd) {
+      script = document.createElement('script')
+      script.type = 'application/ld+json'
+      script.textContent = JSON.stringify(jsonLd)
+      document.head.appendChild(script)
+    }
+    return () => { if (script) script.remove() }
+  }, [title, description, image, url, jsonLd])
 
   return null
 }

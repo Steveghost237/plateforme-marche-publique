@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, MapPin, Clock, CreditCard, Check, Heart, ChevronRight, Star, Weight, RefreshCw, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api, { apiErr, getImageUrl } from '../utils/api'
+import { trackBeginCheckout } from '../utils/analytics'
 import { usePanier, useAuth } from '../store'
 import { useT } from '../store/langStore'
 import SafeImg from '../components/common/SafeImg'
@@ -414,6 +415,7 @@ export function Checkout() {
 
   const passer = async () => {
     setLoading(true)
+    trackBeginCheckout(lignesSel, total)
     try {
       const payload = {
         adresse_id: sel.adresseId,

@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom'
 import { Search, ArrowLeft, ArrowRight, Plus, Minus, ShoppingCart, ChevronRight, Star, X, Lightbulb, Send, ThumbsUp, Camera, Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api, { getImageUrl, apiErr } from '../utils/api'
+import { trackViewItem } from '../utils/analytics'
 import { usePanier, useAuth } from '../store'
 import IngredientEditor from '../components/common/IngredientEditor'
 import { uniteLabel } from '../utils/unites'
@@ -737,6 +738,7 @@ export function ProduitDetail() {
   useEffect(() => {
     api.get(`/catalogue/produits/${slug}`).then(r => {
       setProduit(r.data)
+      trackViewItem(r.data)
       const def = {}
       r.data.ingredients?.forEach(ing => {
         const base = ing.type_saisie === 'prix'
@@ -831,7 +833,24 @@ export function ProduitDetail() {
 
   return (
     <div className="min-h-screen bg-[#F5EFE6]">
-      <SEO title={produit.nom} description={produit.description || `${produit.nom} — ${(prixBase).toLocaleString()} FCFA. Livraison à domicile Yaoundé & Douala.`}/>
+      <SEO title={produit.nom}
+           description={produit.description || `${produit.nom} — ${(prixBase).toLocaleString()} FCFA. Livraison à domicile Yaoundé & Douala.`}
+           image={img}
+           url={`https://comebuy.shop/produit/${slug}`}
+           jsonLd={{
+             '@context': 'https://schema.org',
+             '@type': 'Product',
+             name: produit.nom,
+             image: img ? [img] : undefined,
+             description: produit.description || produit.nom,
+             offers: {
+               '@type': 'Offer',
+               price: prixUnit,
+               priceCurrency: 'XAF',
+               availability: produit.stock_dispo ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+               url: `https://comebuy.shop/produit/${slug}`,
+             },
+           }}/>
       <Breadcrumb items={[
         { label:'Catalogue', to:`/catalogue/${sCode}` },
         { label: meta.label, to:`/catalogue/${sCode}` },
