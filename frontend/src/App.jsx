@@ -25,6 +25,7 @@ import AdminMonitoring from './pages/AdminMonitoring'
 import AdminAgents from './pages/AdminAgents'
 import AdminAdministrateurs from './pages/AdminAdministrateurs'
 import AdminPointsAchat from './pages/AdminPointsAchat'
+import AdminMaintenance from './pages/AdminMaintenance'
 import { LiveurDashboard } from './pages/Livreur'
 import { useAuth } from './store'
 import api from './utils/api'
@@ -129,6 +130,7 @@ export default function App() {
         <Route path="/admin/agents"          element={<ProtectedRoute roles={['admin','super_admin']}><AdminAgents/></ProtectedRoute>}/>
         <Route path="/admin/administrateurs" element={<ProtectedRoute roles={['admin','super_admin']}><AdminAdministrateurs/></ProtectedRoute>}/>
         <Route path="/admin/points-achat"    element={<ProtectedRoute roles={['admin','super_admin']}><AdminPointsAchat/></ProtectedRoute>}/>
+        <Route path="/admin/maintenance"     element={<ProtectedRoute roles={['admin','super_admin']}><AdminMaintenance/></ProtectedRoute>}/>
 
         {/* 404 */}
         <Route path="*" element={

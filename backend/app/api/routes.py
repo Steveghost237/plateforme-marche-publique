@@ -12,7 +12,7 @@ from app.models.models import (Section, Produit, Ingredient, Adresse, Commande, 
     CommandeIngredient, Paiement, Livreur, FideliteCompte, FideliteTransaction, FideliteRecompense,
     FideliteAvantage,
     Notification, Evaluation, Utilisateur, Parametre, ListeFavorite, ListeFavoriteLigne, ZoneLivraison,
-    Temoignage, PointAchat)
+    Temoignage, PointAchat, PanierItem, SuggestionProduit, VoteSuggestion)
 from app.api.routes_extra import calculer_frais_livraison, haversine, MARCHE_LAT, MARCHE_LON, est_heure_pointe, heure_cameroun, geocoder_adresse
 from app.services.email_service import send_acceptation_emails, is_valid_email, send_welcome_email
 from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, ProduitCreateIn, AdresseIn,
@@ -2150,3 +2150,104 @@ def delete_admin(user_id: UUID, db: Session = Depends(get_db), user=Depends(get_
     if not u: raise HTTPException(404, "Administrateur introuvable")
     u.deleted_at = datetime.utcnow(); u.statut = "supprime"; db.commit()
     return {"ok": True}
+
+
+# ── MAINTENANCE / PURGE DES DONNÉES DE TEST (admin uniquement) ─
+# Réservé à get_current_admin : suppression DÉFINITIVE, irréversible.
+# Les agents n'y ont pas accès.
+def _purge_commandes(db) -> int:
+    db.query(Temoignage).filter(Temoignage.evaluation_id.isnot(None))\
+        .update({Temoignage.evaluation_id: None}, synchronize_session=False)
+    db.query(Evaluation).delete(synchronize_session=False)
+    db.query(CommandeIngredient).delete(synchronize_session=False)
+    db.query(Paiement).delete(synchronize_session=False)
+    db.query(CommandeLigne).delete(synchronize_session=False)
+    db.query(FideliteTransaction).filter(FideliteTransaction.commande_id.isnot(None))\
+        .update({FideliteTransaction.commande_id: None}, synchronize_session=False)
+    db.query(FideliteAvantage).filter(FideliteAvantage.commande_id.isnot(None))\
+        .update({FideliteAvantage.commande_id: None}, synchronize_session=False)
+    n = db.query(Commande).delete(synchronize_session=False)
+    db.query(Livreur).filter(Livreur.statut == "occupe")\
+        .update({"statut": "disponible"}, synchronize_session=False)
+    return n
+
+
+def _purge_clients(db) -> int:
+    if db.query(Commande).count():
+        raise HTTPException(409, "Purgez d'abord les commandes — des clients y sont encore référencés")
+    ids = [r[0] for r in db.query(Utilisateur.id).filter(Utilisateur.role == "client").all()]
+    if not ids: return 0
+    compte_ids = [r[0] for r in db.query(FideliteCompte.id).filter(FideliteCompte.utilisateur_id.in_(ids)).all()]
+    if compte_ids:
+        db.query(FideliteAvantage).filter(FideliteAvantage.compte_id.in_(compte_ids)).delete(synchronize_session=False)
+        db.query(FideliteTransaction).filter(FideliteTransaction.compte_id.in_(compte_ids)).delete(synchronize_session=False)
+        db.query(FideliteCompte).filter(FideliteCompte.id.in_(compte_ids)).delete(synchronize_session=False)
+    liste_ids = [r[0] for r in db.query(ListeFavorite.id).filter(ListeFavorite.utilisateur_id.in_(ids)).all()]
+    if liste_ids:
+        db.query(ListeFavoriteLigne).filter(ListeFavoriteLigne.liste_id.in_(liste_ids)).delete(synchronize_session=False)
+        db.query(ListeFavorite).filter(ListeFavorite.id.in_(liste_ids)).delete(synchronize_session=False)
+    sugg_ids = [r[0] for r in db.query(SuggestionProduit.id).filter(SuggestionProduit.client_id.in_(ids)).all()]
+    if sugg_ids:
+        db.query(VoteSuggestion).filter(VoteSuggestion.suggestion_id.in_(sugg_ids)).delete(synchronize_session=False)
+    db.query(VoteSuggestion).filter(VoteSuggestion.client_id.in_(ids)).delete(synchronize_session=False)
+    db.query(SuggestionProduit).filter(SuggestionProduit.client_id.in_(ids)).delete(synchronize_session=False)
+    db.query(PanierItem).filter(PanierItem.utilisateur_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Adresse).filter(Adresse.utilisateur_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Notification).filter(Notification.destinataire_id.in_(ids)).delete(synchronize_session=False)
+    return db.query(Utilisateur).filter(Utilisateur.id.in_(ids)).delete(synchronize_session=False)
+
+
+def _purge_livreurs(db) -> int:
+    if db.query(Commande).count():
+        raise HTTPException(409, "Purgez d'abord les commandes — des livreurs y sont encore référencés")
+    ids = [r[0] for r in db.query(Livreur.utilisateur_id).all()]
+    db.query(Livreur).delete(synchronize_session=False)
+    if not ids: return 0
+    db.query(PanierItem).filter(PanierItem.utilisateur_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Adresse).filter(Adresse.utilisateur_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Notification).filter(Notification.destinataire_id.in_(ids)).delete(synchronize_session=False)
+    return db.query(Utilisateur).filter(Utilisateur.id.in_(ids)).delete(synchronize_session=False)
+
+
+def _purge_suggestions(db) -> int:
+    db.query(VoteSuggestion).delete(synchronize_session=False)
+    return db.query(SuggestionProduit).delete(synchronize_session=False)
+
+
+@admin_router.get("/maintenance/apercu")
+def maintenance_apercu(db: Session = Depends(get_db), _=Depends(get_current_admin)):
+    """Compteurs avant purge : l'UI montre ce qui sera supprimé."""
+    return {
+        "commandes":     db.query(Commande).count(),
+        "paiements":     db.query(Paiement).count(),
+        "evaluations":   db.query(Evaluation).count(),
+        "clients":       db.query(Utilisateur).filter(Utilisateur.role == "client").count(),
+        "livreurs":      db.query(Livreur).count(),
+        "suggestions":   db.query(SuggestionProduit).count(),
+        "notifications": db.query(Notification).count(),
+        "temoignages":   db.query(Temoignage).count(),
+    }
+
+
+@admin_router.post("/maintenance/purge/{cible}")
+def maintenance_purge(cible: str, db: Session = Depends(get_db), user=Depends(get_current_admin)):
+    """Suppression définitive par cible. 'tout' enchaîne dans l'ordre FK-safe.
+    La config (produits, ingrédients, points d'achat, zones, paramètres) est préservée."""
+    cibles = ("commandes", "clients", "livreurs", "suggestions", "notifications", "temoignages", "tout")
+    if cible not in cibles:
+        raise HTTPException(400, f"Cible inconnue — attendu : {', '.join(cibles)}")
+    supprimes = {}
+    if cible in ("commandes", "tout"):
+        supprimes["commandes"] = _purge_commandes(db)
+    if cible in ("clients", "tout"):
+        supprimes["clients"] = _purge_clients(db)
+    if cible in ("livreurs", "tout"):
+        supprimes["livreurs"] = _purge_livreurs(db)
+    if cible in ("suggestions", "tout"):
+        supprimes["suggestions"] = _purge_suggestions(db)
+    if cible in ("notifications", "tout"):
+        supprimes["notifications"] = db.query(Notification).delete(synchronize_session=False)
+    if cible in ("temoignages", "tout"):
+        supprimes["temoignages"] = db.query(Temoignage).delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "supprimes": supprimes}

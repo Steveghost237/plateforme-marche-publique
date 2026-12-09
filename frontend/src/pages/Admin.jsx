@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Package, Users, Bike, TrendingUp, ShoppingBag, CheckCircle, XCircle, Clock, LogOut, Lightbulb, DollarSign, Truck, Camera, Activity, RefreshCw, ArrowUpRight, AlertCircle, UserCog, ShieldCheck, Store, ChevronLeft, ChevronRight, Menu } from 'lucide-react'
+import { LayoutDashboard, Package, Users, Bike, TrendingUp, ShoppingBag, CheckCircle, XCircle, Clock, LogOut, Lightbulb, DollarSign, Truck, Camera, Activity, RefreshCw, ArrowUpRight, AlertCircle, UserCog, ShieldCheck, Store, ChevronLeft, ChevronRight, Menu, AlertTriangle } from 'lucide-react'
 import api from '../utils/api'
 import { useAuth } from '../store'
 import BoutonLangue from '../components/common/BoutonLangue'
@@ -21,6 +21,7 @@ const MENU = [
   { to:'/admin/points-achat',    icon:<Store size={16}/>,           label:'Points d\'achat', group:'equipe',    adminOnly:true },
   { to:'/admin/agents',          icon:<UserCog size={16}/>,         label:'Agents commerciaux', group:'equipe', adminOnly:true },
   { to:'/admin/administrateurs', icon:<ShieldCheck size={16}/>,     label:'Administrateurs',   group:'equipe', adminOnly:true },
+  { to:'/admin/maintenance',     icon:<AlertTriangle size={16}/>,   label:'Maintenance',       group:'equipe', adminOnly:true },
 ]
 
 const GROUP_LABEL = { catalogue:'Catalogue', equipe:'Équipe & marchés' }
@@ -38,7 +39,7 @@ export function AdminLayout({ children, title }) {
   }, [user])
 
   // Bloquer l'accès direct aux pages admin-only pour un agent (URL tapée à la main)
-  const adminOnlyPaths = ['/admin/agents', '/admin/administrateurs', '/admin/points-achat']
+  const adminOnlyPaths = ['/admin/agents', '/admin/administrateurs', '/admin/points-achat', '/admin/maintenance']
   useEffect(() => {
     if (user?.role === 'agent' && adminOnlyPaths.some(p => pathname.startsWith(p))) navigate('/admin')
   }, [user, pathname])
