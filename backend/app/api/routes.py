@@ -2345,14 +2345,38 @@ def corbeille_liste(q: str = "", type: str = "", db: Session = Depends(get_db),
 
 
 def _restaurer_lot(db, archives):
-    """Clients d'abord puis commandes (dépendance FK client_id)."""
+    """3 passes : comptes clients (sans leurs liens fidélité→commandes) →
+    commandes → liens fidélité→commandes. Une archive en échec ne bloque
+    pas les autres : chaque erreur est consignée et la session roulée."""
     restaurees, erreurs = [], []
-    for a in sorted(archives, key=lambda x: 0 if x.type == "client" else 1):
+    clients   = [a for a in archives if a.type == "client"]
+    commandes = [a for a in archives if a.type == "commande"]
+    autres    = [a for a in archives if a.type not in ("client", "commande")]
+
+    def etape(a, **kw):
         try:
-            restaurer_archive(db, a)
+            restaurer_archive(db, a, **kw)
             restaurees.append(a.reference)
         except HTTPException as e:
             erreurs.append({"reference": a.reference, "detail": e.detail})
+        except Exception as e:
+            db.rollback()
+            erreurs.append({"reference": a.reference,
+                            "detail": str(e.orig)[:300] if getattr(e, "orig", None) else str(e)[:300]})
+
+    for a in clients:   etape(a, liens_commandes=False)
+    for a in commandes: etape(a)
+    for a in autres:    etape(a)
+
+    # Passe 3 : liens fidélité → commandes des clients restaurés
+    from app.services.corbeille import _ins_liens_commandes
+    for a in clients:
+        if a.restauree_at:
+            try:
+                _ins_liens_commandes(db, a.donnees)
+                db.commit()
+            except Exception:
+                db.rollback()
     return restaurees, erreurs
 
 
@@ -2362,7 +2386,14 @@ def corbeille_restaurer(archive_id: str, db: Session = Depends(get_db),
     from app.models.models import ArchivePurge
     a = db.query(ArchivePurge).filter(ArchivePurge.id == archive_id).first()
     if not a: raise HTTPException(404, "Archive introuvable")
-    return restaurer_archive(db, a)
+    try:
+        return restaurer_archive(db, a)
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        detail = str(getattr(e, "orig", e))[:300]
+        raise HTTPException(400, f"Échec de restauration : {detail}")
 
 
 @admin_router.post("/corbeille/lot/{lot_id}/restaurer")

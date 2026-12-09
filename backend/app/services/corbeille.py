@@ -18,6 +18,7 @@ from app.models.models import (
     Evaluation, Utilisateur, Adresse, PanierItem, FideliteCompte,
     FideliteTransaction, FideliteAvantage, ListeFavorite, ListeFavoriteLigne,
     SuggestionProduit, VoteSuggestion, Notification,
+    Produit, Section, Ingredient, Livreur, PointAchat, FideliteRecompense,
 )
 
 # ── Sérialisation générique (colonnes SQLAlchemy → JSON) ───────
@@ -63,6 +64,24 @@ def _ins_si_absent(db, model, data):
         return False
     db.add(_inst(model, data))
     return True
+
+
+def _existe(db, model, pk_val):
+    """La cible d'une FK existe-t-elle ? (protège PostgreSQL : contrairement
+    à SQLite local, les FK y sont réellement vérifiées)."""
+    if pk_val in (None, ""):
+        return False
+    return db.query(model).filter(model.id == pk_val).count() > 0
+
+
+def _sans_fk_mortes(db, data, fks):
+    """Met à NULL les FK NULLABLES pointant vers des lignes absentes.
+    (colonne → modèle cible) — la ligne elle-même est conservée."""
+    d = dict(data)
+    for col, model in fks:
+        if d.get(col) is not None and not _existe(db, model, d[col]):
+            d[col] = None
+    return d
 
 # ── Archivage ──────────────────────────────────────────────────
 
@@ -125,41 +144,97 @@ def archiver_client(db, u, lot_id, admin_id):
 
 # ── Restauration ───────────────────────────────────────────────
 
-def restaurer_archive(db: Session, archive: ArchivePurge):
+def _ins_liens_commandes(db, d):
+    """Lignes fidélité liées à des commandes (FK → commandes). Appelé après
+    restauration des commandes du lot ; si la commande visée manque encore,
+    le lien est mis à NULL plutôt que de faire échouer la restauration."""
+    for r in d.get("fidelite_transactions") or []:
+        r2 = _sans_fk_mortes(db, r, [("commande_id", Commande)])
+        _ins_si_absent(db, FideliteTransaction, r2)
+    for r in d.get("fidelite_avantages") or []:
+        r2 = _sans_fk_mortes(db, r, [("commande_id", Commande),
+                                     ("recompense_id", FideliteRecompense)])
+        _ins_si_absent(db, FideliteAvantage, r2)
+
+
+def restaurer_archive(db: Session, archive: ArchivePurge, liens_commandes: bool = True):
     """Reconstruit l'entité dans les tables opérationnelles.
-    L'archive est conservée (historique) et marquée restauree_at."""
+    L'archive est conservée (historique) et marquée restauree_at.
+    liens_commandes=False (passage 1 d'un lot) : les lignes fidélité liées à
+    des commandes sont différées — la commande peut être dans le même lot."""
     d = archive.donnees
     if archive.type == "client":
-        if db.query(Utilisateur).filter(Utilisateur.id == d["utilisateur"]["id"]).count():
+        u = d["utilisateur"]
+        if db.query(Utilisateur).filter(Utilisateur.id == u["id"]).count():
             raise HTTPException(409, "Ce compte client existe déjà — rien à restaurer")
-        db.add(_inst(Utilisateur, d["utilisateur"]))
-        for r in d.get("adresses") or []:             _ins_si_absent(db, Adresse, r)
-        for r in d.get("panier_items") or []:         _ins_si_absent(db, PanierItem, r)
-        if d.get("fidelite_compte"):                  _ins_si_absent(db, FideliteCompte, d["fidelite_compte"])
-        for r in d.get("fidelite_transactions") or []: _ins_si_absent(db, FideliteTransaction, r)
-        for r in d.get("fidelite_avantages") or []:    _ins_si_absent(db, FideliteAvantage, r)
+        # Unicité métier : téléphone/email réattribués à un autre compte
+        for col, lib in (("telephone", "ce téléphone"), ("email", "cet email")):
+            if u.get(col) and db.query(Utilisateur).filter(
+                    getattr(Utilisateur, col) == u[col],
+                    Utilisateur.id != u["id"]).count():
+                raise HTTPException(409, f"Impossible de restaurer : {lib} "
+                                         "est déjà utilisé par un autre compte")
+        u2 = _sans_fk_mortes(db, u, [("point_achat_id", PointAchat)])
+        db.add(_inst(Utilisateur, u2))
+        for r in d.get("adresses") or []:
+            _ins_si_absent(db, Adresse, r)
+        for r in d.get("panier_items") or []:
+            if _existe(db, Produit, r.get("produit_id")):
+                _ins_si_absent(db, PanierItem, r)
+        if d.get("fidelite_compte"):
+            _ins_si_absent(db, FideliteCompte, d["fidelite_compte"])
         for l in d.get("listes_favorites") or []:
-            lignes = l.pop("lignes", [])
-            if _ins_si_absent(db, ListeFavorite, l):
-                for r in lignes: _ins_si_absent(db, ListeFavoriteLigne, r)
-        for r in d.get("suggestions") or []:          _ins_si_absent(db, SuggestionProduit, r)
-        for r in d.get("votes") or []:                _ins_si_absent(db, VoteSuggestion, r)
-        for r in d.get("notifications") or []:        _ins_si_absent(db, Notification, r)
+            l2 = {k: v for k, v in l.items() if k != "lignes"}
+            if _ins_si_absent(db, ListeFavorite, l2):
+                for r in (l.get("lignes") or []):
+                    if _existe(db, Produit, r.get("produit_id")):
+                        _ins_si_absent(db, ListeFavoriteLigne, r)
+        for r in d.get("suggestions") or []:
+            r2 = _sans_fk_mortes(db, r, [("produit_cree_id", Produit)])
+            if _existe(db, Section, r2.get("section_id")):
+                _ins_si_absent(db, SuggestionProduit, r2)
+        for r in d.get("votes") or []:
+            if _existe(db, SuggestionProduit, r.get("suggestion_id")):
+                _ins_si_absent(db, VoteSuggestion, r)
+        for r in d.get("notifications") or []:
+            _ins_si_absent(db, Notification, r)
+        if liens_commandes:
+            _ins_liens_commandes(db, d)
 
     elif archive.type == "commande":
         c = d["commande"]
         if db.query(Commande).filter(Commande.id == c["id"]).count():
             raise HTTPException(409, "Cette commande existe déjà — rien à restaurer")
+        if db.query(Commande).filter(Commande.numero == c["numero"],
+                                    Commande.id != c["id"]).count():
+            raise HTTPException(409, f"Le numéro {c['numero']} est déjà attribué "
+                                     "à une autre commande")
         if not db.query(Utilisateur).filter(Utilisateur.id == c["client_id"]).count():
             raise HTTPException(409, "Le client de cette commande n'existe plus — "
                                      "restaurez d'abord son compte depuis la corbeille")
         if d.get("adresse"):
-            _ins_si_absent(db, Adresse, d["adresse"])
-        db.add(_inst(Commande, c))
-        for r in d.get("lignes") or []:      _ins_si_absent(db, CommandeLigne, r)
-        for r in d.get("ingredients") or []: _ins_si_absent(db, CommandeIngredient, r)
-        for r in d.get("paiements") or []:   _ins_si_absent(db, Paiement, r)
-        for r in d.get("evaluations") or []: _ins_si_absent(db, Evaluation, r)
+            # utilisateur_id est NOT NULL sur adresses : si le propriétaire
+            # manque, on saute l'adresse (adresse_id commande sera NULLifié)
+            if _existe(db, Utilisateur, d["adresse"].get("utilisateur_id")):
+                _ins_si_absent(db, Adresse, d["adresse"])
+        c2 = _sans_fk_mortes(db, c, [("livreur_id", Livreur),
+                                     ("point_achat_id", PointAchat),
+                                     ("adresse_id", Adresse),
+                                     ("preparee_par_id", Utilisateur)])
+        db.add(_inst(Commande, c2))
+        for r in d.get("lignes") or []:
+            if _existe(db, Produit, r.get("produit_id")) \
+                    and _existe(db, Section, r.get("section_id")):
+                _ins_si_absent(db, CommandeLigne, r)
+        for r in d.get("ingredients") or []:
+            if _existe(db, Ingredient, r.get("ingredient_id")) \
+                    and _existe(db, CommandeLigne, r.get("ligne_id")):
+                _ins_si_absent(db, CommandeIngredient, r)
+        for r in d.get("paiements") or []:
+            _ins_si_absent(db, Paiement, r)
+        for r in d.get("evaluations") or []:
+            if _existe(db, Livreur, r.get("livreur_id")):
+                _ins_si_absent(db, Evaluation, r)
     else:
         raise HTTPException(400, f"Type d'archive inconnu : {archive.type}")
 
