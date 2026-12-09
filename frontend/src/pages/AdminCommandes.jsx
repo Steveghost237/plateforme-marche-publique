@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Package, Search, ChevronLeft, ChevronRight, Eye, UserPlus, X, Clock, Truck, CheckCircle, XCircle, ShoppingBag, CreditCard, ShoppingBasket, Store, Banknote } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
@@ -84,7 +84,7 @@ export default function AdminCommandes() {
     if (filtre) params.set('statut', filtre)
     api.get(`/admin/commandes?${params}`)
       .then(r => setCommandes(r.data))
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement des commandes'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement des commandes')))
       .finally(() => setLoading(false))
   }
 
@@ -115,7 +115,7 @@ export default function AdminCommandes() {
       setModal(null)
       fetchCommandes()
     } catch (e) {
-      setErreur(e?.response?.data?.detail || 'Erreur lors de l\'assignation')
+      setErreur(apiErr(e, 'Erreur lors de l\'assignation'))
     }
   }
 
@@ -125,7 +125,7 @@ export default function AdminCommandes() {
     api.get(`/admin/commandes/${c.id}`).then(r => setDetailFull(r.data))
       .catch(e => setDetailErreur(e?.response?.status === 404
         ? "Cette commande relève d'un autre marché."
-        : (e?.response?.data?.detail || 'Impossible de charger le détail')))
+        : (apiErr(e, 'Impossible de charger le détail'))))
   }
 
   const marquerPrete = async (c) => {
@@ -139,7 +139,7 @@ export default function AdminCommandes() {
       setOk(r.data?.message || 'Commande marquée prête')
       fetchCommandes()
     } catch (e) {
-      setErreur(e?.response?.data?.detail || 'Erreur')
+      setErreur(apiErr(e, 'Erreur'))
     }
   }
 
@@ -151,7 +151,7 @@ export default function AdminCommandes() {
       .then(r => setPrixModal(m => m && ({ ...m, detail: r.data })))
       .catch(e => setPrixModal(m => m && ({ ...m, erreur: e?.response?.status === 404
         ? "Cette commande relève d'un autre marché — seul l'agent de ce point d'achat peut fixer les prix."
-        : (e?.response?.data?.detail || 'Impossible de charger la commande') })))
+        : (apiErr(e, 'Impossible de charger la commande')) })))
   }
   const confirmerPrix = async () => {
     const aFixer = (prixModal.detail?.lignes || []).filter(l => (l.prix_unitaire || 0) <= 0)
@@ -168,7 +168,7 @@ export default function AdminCommandes() {
       setOk(`Prix confirmés — nouveau total : ${r.data.total_fcfa?.toLocaleString()} F. Le client est notifié et peut payer.`)
       fetchCommandes()
     } catch (e) {
-      setErreur(e?.response?.data?.detail || 'Erreur')
+      setErreur(apiErr(e, 'Erreur'))
       setPrixModal(m => m && ({ ...m, saving: false }))
     }
   }

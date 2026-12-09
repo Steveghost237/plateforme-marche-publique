@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, Search, Save, TrendingUp, TrendingDown, BarChart2, RefreshCw, Edit2, X, Check, Trash2, Plus, UtensilsCrossed, Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api, { getImageUrl } from '../utils/api'
+import api, { apiErr, getImageUrl } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 import IngredientEditor from '../components/common/IngredientEditor'
 import { UNITES } from '../utils/unites'
@@ -128,7 +128,7 @@ export default function AdminPrix() {
       toast.success('Produit mis à jour')
       closeEdit()
       load()
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setSaving(false) }
   }
 
@@ -146,7 +146,7 @@ export default function AdminPrix() {
       await api.put(`/admin/prix/${p.id}`, { est_actif: !p.est_actif })
       setProduits(prev => prev.map(x => x.id === p.id ? {...x, est_actif: !p.est_actif} : x))
       toast.success(p.est_actif ? `"${p.nom}" désactivé` : `"${p.nom}" activé`)
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const deleteProduit = async (p) => {
@@ -155,7 +155,7 @@ export default function AdminPrix() {
       await api.delete(`/catalogue/produits/${p.id}`)
       setProduits(prev => prev.filter(x => x.id !== p.id)); setTotal(t => t - 1)
       toast.success('Produit supprimé')
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')
@@ -195,7 +195,7 @@ export default function AdminPrix() {
       setCreateVal({ nom:'', section_id:'', prix_base_fcfa:0, prix_max_fcfa:'', description:'', est_menu:false, ingredients:[] })
       setCreateImg(null)
       setPage(1); load()
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur création') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur création')) }
     finally { setCreating(false) }
   }
 
@@ -223,7 +223,7 @@ export default function AdminPrix() {
       await api.put(`/catalogue/ingredients/${id}`, body)
       setIngredients(prev => prev.map(i => i.id === id ? {...i, ...body} : i))
       setIngEditing(null); toast.success('Ingrédient mis à jour')
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setIngSaving(false) }
   }
 
@@ -237,7 +237,7 @@ export default function AdminPrix() {
       const { data } = await api.post(`/catalogue/produits/${ingModal.id}/ingredients`, body)
       setIngredients(prev => [...prev, { id: data.id, ...body }])
       setIngNew(false); setIngVal({}); toast.success('Ingrédient ajouté')
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setIngSaving(false) }
   }
 
@@ -247,14 +247,14 @@ export default function AdminPrix() {
       await api.delete(`/catalogue/ingredients/${ing.id}`)
       setIngredients(prev => prev.filter(i => i.id !== ing.id))
       toast.success('Ingrédient retiré')
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const toggleIngredient = async (ing) => {
     try {
       await api.put(`/catalogue/ingredients/${ing.id}`, { actif: !ing.actif })
       setIngredients(prev => prev.map(i => i.id === ing.id ? {...i, actif: !ing.actif} : i))
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const bulkUpdate = async () => {
@@ -266,7 +266,7 @@ export default function AdminPrix() {
       toast.success(`${data.mis_a_jour} produit(s) mis à jour !${data.menus_ignores ? ` (${data.menus_ignores} menu(s) ignoré(s) — prix auto)` : ''}`)
       setBulkModal(false)
       load()
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setBulkSaving(false) }
   }
 

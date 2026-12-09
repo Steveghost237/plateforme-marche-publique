@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, MapPin, Clock, CreditCard, Check, Heart, ChevronRight, Star, Weight, RefreshCw, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api, { getImageUrl } from '../utils/api'
+import api, { apiErr, getImageUrl } from '../utils/api'
 import { usePanier, useAuth } from '../store'
 import { useT } from '../store/langStore'
 import SafeImg from '../components/common/SafeImg'
@@ -99,7 +99,7 @@ export function Panier() {
       setFavModal(false)
       toast.success(`Liste « ${nom} » enregistrée (${produits.length} produit${produits.length > 1 ? 's' : ''})`)
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Impossible d'enregistrer la liste")
+      toast.error(apiErr(e, "Impossible d'enregistrer la liste"))
     } finally { setFavSaving(false) }
   }
 
@@ -498,7 +498,7 @@ export function Checkout() {
       removeKeys(lignesSel.map(l => l.key || l.produit.id))
       setStep(4)
     } catch(err) {
-      toast.error(err.message || err.response?.data?.detail || 'Erreur lors de la commande')
+      toast.error(err.message || apiErr(err, 'Erreur lors de la commande'))
     } finally { setLoading(false) }
   }
 

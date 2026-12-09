@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { Check, XCircle, Loader2, ArrowRight, Smartphone, Phone } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { usePanier } from '../store'
 import { useT } from '../store/langStore'
 
@@ -63,7 +63,7 @@ export default function CommandeSucces() {
         pollRef.current = setTimeout(poll, 3000)
       } catch (e) {
         setState('error')
-        setError(e.response?.data?.detail || e.message)
+        setError(apiErr(e, e.message))
       }
     }
     poll()
@@ -95,7 +95,7 @@ export default function CommandeSucces() {
           }
         } catch (e) {
           setState('error')
-          setError(e.response?.data?.detail || e.response?.data?.error || e.message)
+          setError(apiErr(e, e.response?.data?.error || e.message))
         }
       })()
     }

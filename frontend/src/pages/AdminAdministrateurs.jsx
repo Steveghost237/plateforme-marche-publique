@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, ShieldCheck, Plus, Pencil, Trash2, X, Phone, Mail, UserCheck, UserX } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
@@ -23,7 +23,7 @@ export default function AdminAdministrateurs() {
     setLoading(true)
     api.get('/admin/administrateurs', { params: search ? { q: search } : {} })
       .then(r => setAdmins(r.data))
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement')))
       .finally(() => setLoading(false))
   }
 
@@ -48,7 +48,7 @@ export default function AdminAdministrateurs() {
       }
       setModal(null); fetchAll()
     } catch (e2) {
-      setErreur(e2?.response?.data?.detail || 'Erreur lors de l\'enregistrement')
+      setErreur(apiErr(e2, 'Erreur lors de l\'enregistrement'))
     } finally { setSaving(false) }
   }
 
@@ -61,7 +61,7 @@ export default function AdminAdministrateurs() {
     try {
       await api.delete(`/admin/administrateurs/${a.id}`)
       setOk('Administrateur supprimé'); fetchAll()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur de suppression') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur de suppression')) }
   }
 
   const toggleStatut = async (a) => {
@@ -74,7 +74,7 @@ export default function AdminAdministrateurs() {
     try {
       await api.put(`/admin/administrateurs/${a.id}`, { statut: st })
       fetchAll()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur')) }
   }
 
   return (

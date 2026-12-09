@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, UserCog, Plus, Pencil, Trash2, X, Store, Phone, Mail } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
@@ -24,7 +24,7 @@ export default function AdminAgents() {
       api.get('/admin/agents', { params: search ? { q: search } : {} }),
       api.get('/admin/points-achat'),
     ]).then(([a, p]) => { setAgents(a.data); setPointsAchat(p.data) })
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement')))
       .finally(() => setLoading(false))
   }
 
@@ -55,7 +55,7 @@ export default function AdminAgents() {
       }
       setModal(null); fetchAll()
     } catch (e2) {
-      setErreur(e2?.response?.data?.detail || 'Erreur lors de l\'enregistrement')
+      setErreur(apiErr(e2, 'Erreur lors de l\'enregistrement'))
     } finally { setSaving(false) }
   }
 
@@ -68,7 +68,7 @@ export default function AdminAgents() {
     try {
       await api.delete(`/admin/agents/${a.id}`)
       setOk('Agent supprimé'); fetchAll()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur de suppression') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur de suppression')) }
   }
 
   return (

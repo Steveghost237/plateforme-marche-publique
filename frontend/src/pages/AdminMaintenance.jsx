@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Trash2, RefreshCw, Package, Users, ShieldAlert, Archive, Download, Upload, RotateCcw, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 
@@ -40,7 +40,7 @@ export default function AdminMaintenance() {
     setLoading(true)
     api.get('/admin/maintenance/apercu')
       .then(r => setApercu(r.data))
-      .catch(e => toast.error(e?.response?.data?.detail || 'Erreur de chargement'))
+      .catch(e => toast.error(apiErr(e, 'Erreur de chargement')))
       .finally(() => setLoading(false))
   }
 
@@ -51,7 +51,7 @@ export default function AdminMaintenance() {
     if (filtreType) params.set('type', filtreType)
     api.get(`/admin/corbeille?${params}`)
       .then(r => setCorbeille(r.data))
-      .catch(e => toast.error(e?.response?.data?.detail || 'Erreur corbeille'))
+      .catch(e => toast.error(apiErr(e, 'Erreur corbeille')))
       .finally(() => setCorbLoading(false))
   }
 
@@ -73,7 +73,7 @@ export default function AdminMaintenance() {
       toast.success(`${total} enregistrement(s) archivé(s) en corbeille`)
       charger(); chargerCorbeille()
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Erreur lors de la purge')
+      toast.error(apiErr(e, 'Erreur lors de la purge'))
     } finally { setEnCours('') }
   }
 
@@ -101,7 +101,7 @@ export default function AdminMaintenance() {
       toast.success(`${ref} restauré(e)`)
       charger(); chargerCorbeille()
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Erreur de restauration')
+      toast.error(apiErr(e, 'Erreur de restauration'))
     } finally { setEnCoursCorb('') }
   }
 
@@ -119,7 +119,7 @@ export default function AdminMaintenance() {
       toast.success(`${r.data.restaurees.length} restauré(s)${errs ? ` · ${errs} ignoré(s)` : ''}`)
       charger(); chargerCorbeille()
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Erreur de restauration')
+      toast.error(apiErr(e, 'Erreur de restauration'))
     } finally { setEnCoursCorb('') }
   }
 
@@ -137,7 +137,7 @@ export default function AdminMaintenance() {
       toast.success('Archive supprimée définitivement')
       chargerCorbeille()
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Erreur')
+      toast.error(apiErr(e, 'Erreur'))
     } finally { setEnCoursCorb('') }
   }
 
@@ -154,7 +154,7 @@ export default function AdminMaintenance() {
       toast.success(`${r.data.supprimees} archive(s) supprimée(s)`)
       chargerCorbeille()
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Erreur')
+      toast.error(apiErr(e, 'Erreur'))
     }
   }
 
@@ -184,13 +184,13 @@ export default function AdminMaintenance() {
     const fd = new FormData()
     fd.append('fichier', f)
     try {
-      const r = await api.post('/admin/corbeille/import', fd)
+      const r = await api.post('/admin/corbeille/import', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
       toast.success(r.data.mode === 'fusion'
         ? `Fusion : ${r.data.inseres} insérée(s), ${r.data.ignores} déjà présente(s)`
         : `${r.data.importees} entrée(s) importée(s) en corbeille`)
       charger(); chargerCorbeille()
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Fichier invalide')
+      toast.error(apiErr(err, 'Fichier invalide'))
     }
   }
 

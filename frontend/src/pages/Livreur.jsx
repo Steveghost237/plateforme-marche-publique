@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle, MapPin, Package, Star, Clock, ToggleLeft, ToggleRight, Phone, MessageCircle, User, LogOut, ArrowLeft, Search, Settings, Store } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 import BoutonLangue from '../components/common/BoutonLangue'
 import ChangerMotDePasse from '../components/common/ChangerMotDePasse'
@@ -96,7 +96,7 @@ export function LiveurDashboard() {
       toast.success('Commande acceptée ! Contactez le client si besoin.')
       loadData()
       setTab('encours')
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const { confirm, ConfirmDialog } = useConfirm()
@@ -108,7 +108,7 @@ export function LiveurDashboard() {
       const msgs = { en_cours_marche: 'Vous êtes au marché 🛒', en_livraison: 'En route vers le client 🛵', livree: 'Livraison confirmée ✅' }
       toast.success(msgs[statut] || 'Statut mis à jour')
       loadData()
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
   const NIVEAU_INFO = { debutant:{ label:'Débutant', emoji:'⚪' }, junior:{ label:'Junior', emoji:'🟢' }, senior:{ label:'Senior', emoji:'🔵' }, expert:{ label:'Expert', emoji:'🟡' }, elite:{ label:'Élite', emoji:'🔴' } }
@@ -132,7 +132,7 @@ export function LiveurDashboard() {
       ])
       toast.success('Profil mis à jour')
       setShowProfil(false)
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setSavingProfil(false) }
   }
 

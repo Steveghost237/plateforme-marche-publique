@@ -1,6 +1,6 @@
 import { useEffect, useState, Suspense, lazy } from 'react'
 import { Search, Store, Plus, Pencil, Trash2, X, MapPin, Phone, Users, ShoppingBag, ToggleLeft, ToggleRight, Loader2 } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 
@@ -23,7 +23,7 @@ export default function AdminPointsAchat() {
     setLoading(true)
     api.get('/admin/points-achat', { params: search ? { q: search } : {} })
       .then(r => setPoints(r.data))
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement')))
       .finally(() => setLoading(false))
   }
 
@@ -77,7 +77,7 @@ export default function AdminPointsAchat() {
       }
       setModal(null); fetchAll()
     } catch (e2) {
-      setErreur(e2?.response?.data?.detail || 'Erreur lors de l\'enregistrement')
+      setErreur(apiErr(e2, 'Erreur lors de l\'enregistrement'))
     } finally { setSaving(false) }
   }
 
@@ -90,14 +90,14 @@ export default function AdminPointsAchat() {
     try {
       const r = await api.delete(`/admin/points-achat/${p.id}`)
       setOk(r.data?.message || 'Point d\'achat supprimé'); fetchAll()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur de suppression') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur de suppression')) }
   }
 
   const toggleActif = async (p) => {
     try {
       await api.put(`/admin/points-achat/${p.id}`, { actif: !p.actif })
       fetchAll()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur')) }
   }
 
   return (

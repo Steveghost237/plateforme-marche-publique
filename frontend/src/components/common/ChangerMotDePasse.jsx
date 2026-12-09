@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Lock, Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../../utils/api'
+import api, { apiErr } from '../../utils/api'
 import { getPasswordStrength } from '../../utils/format'
 import PasswordStrength from './PasswordStrength'
 
@@ -25,7 +25,7 @@ export default function ChangerMotDePasse() {
       await api.put('/auth/me/mot-de-passe', { ancien_mot_de_passe: form.ancien, nouveau_mot_de_passe: form.nouveau })
       toast.success('Mot de passe modifié ✓')
       setForm({ ancien: '', nouveau: '', confirme: '' })
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setLoading(false) }
   }
 

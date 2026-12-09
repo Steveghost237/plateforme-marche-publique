@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Phone, Lock, Eye, EyeOff, ArrowRight, Check, KeyRound } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { isValidCameroonPhone, normalizeCameroonPhone, getPasswordStrength } from '../utils/format'
 import PasswordStrength from '../components/common/PasswordStrength'
 
@@ -24,7 +24,7 @@ export default function MotDePasseOublie() {
       await api.post('/auth/mot-de-passe-oublie/otp', { telephone: normalizeCameroonPhone(tel) })
       toast.success('Code envoyé sur votre adresse email ✉️')
       setStep(2)
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setLoading(false) }
   }
 
@@ -36,7 +36,7 @@ export default function MotDePasseOublie() {
       })
       setResetToken(data.reset_token)
       setStep(3)
-    } catch(err) { toast.error(err.response?.data?.detail || 'Code incorrect') }
+    } catch(err) { toast.error(apiErr(err, 'Code incorrect')) }
     finally { setLoading(false) }
   }
 
@@ -50,7 +50,7 @@ export default function MotDePasseOublie() {
       })
       toast.success('Mot de passe réinitialisé ! Connectez-vous.')
       navigate('/connexion')
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setLoading(false) }
   }
 

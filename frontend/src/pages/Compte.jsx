@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Package, Star, Bell, MapPin, LogOut, ChevronRight, Check, Clock, Truck, XCircle, Heart, HelpCircle, Settings } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { useAuth } from '../store'
 import { useConfirm } from '../components/common/useConfirm'
 import ChangerMotDePasse from '../components/common/ChangerMotDePasse'
@@ -217,7 +217,7 @@ export function MesCommandes() {
       await api.post(`/commandes/${id}/annuler`)
       setCommandes(prev => prev.map(c => c.id === id ? {...c, statut:'annulee'} : c))
       toast.success('Commande annulée')
-    } catch(err) { toast.error(err.response?.data?.detail || 'Impossible d\'annuler') }
+    } catch(err) { toast.error(apiErr(err, 'Impossible d\'annuler')) }
   }
 
   // ── Reprise du paiement (commande en attente / prix confirmés) ──
@@ -279,7 +279,7 @@ export function MesCommandes() {
       setCommandes(prev => prev.map(c => c.id === payCmd.id ? { ...c, statut: nouveauStatut } : c))
       toast.success('Paiement confirmé !')
     } catch(err) {
-      toast.error(err.message || err.response?.data?.detail || 'Paiement impossible')
+      toast.error(err.message || apiErr(err, 'Paiement impossible'))
     } finally { setPaying(false) }
   }
 
@@ -521,7 +521,7 @@ export function Fidelite() {
       api.get('/fidelite/transactions').then(t => setTransactions(t.data || [])).catch(() => {})
       api.get('/fidelite/avantages').then(a => setAvantages(a.data || [])).catch(() => {})
     } catch (e) {
-      toast.error(e.response?.data?.detail || 'Échange impossible')
+      toast.error(apiErr(e, 'Échange impossible'))
     }
   }
 

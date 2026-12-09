@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Phone, Lock, Eye, EyeOff, ArrowRight, Check, KeyRound, Mail } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { useAuth } from '../store'
 import { useT } from '../store/langStore'
 import { isValidCameroonPhone, normalizeCameroonPhone, getPasswordStrength } from '../utils/format'
@@ -30,7 +30,7 @@ export function Connexion() {
       navigate(['admin','super_admin','agent'].includes(data.user.role) ? '/admin'
              : data.user.role === 'livreur' ? '/livreur' : '/')
     } catch(err) {
-      toast.error(err.response?.data?.detail || 'Identifiants incorrects')
+      toast.error(apiErr(err, 'Identifiants incorrects'))
     } finally { setLoading(false) }
   }
 
@@ -109,7 +109,7 @@ export function Inscription() {
     try {
       await api.post('/auth/inscription/verifier', { telephone: telNorm, otp_code: otp.join('') })
       setStep(3)
-    } catch(err) { toast.error(err.response?.data?.detail || 'OTP incorrect') }
+    } catch(err) { toast.error(apiErr(err, 'OTP incorrect')) }
     finally { setLoading(false) }
   }
 
@@ -126,7 +126,7 @@ export function Inscription() {
       setAuth(data.user, data.access_token, data.refresh_token)
       toast.success('Compte créé ! Bienvenue 🎉')
       navigate(data.user.role === 'livreur' ? '/livreur' : '/')
-    } catch(err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch(err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setLoading(false) }
   }
 

@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, Search, Camera, Upload, X, Check, Image as ImageIcon, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api, { getImageUrl } from '../utils/api'
+import api, { apiErr, getImageUrl } from '../utils/api'
 
 const SECTION_EMOJI = {
   menus_ingredients: '🥘', fruits: '🍊', boissons: '🥤', boulangerie: '🍞',
@@ -76,7 +76,7 @@ export default function AdminImages() {
       ))
       toast.success('Photo mise à jour !')
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Erreur upload')
+      toast.error(apiErr(err, 'Erreur upload'))
     } finally {
       setUploading(null)
       setTargetId(null)

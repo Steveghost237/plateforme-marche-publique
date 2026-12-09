@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, Plus, Edit2, Trash2, X, Check, MapPin, Truck, Clock, Zap, Calculator } from 'lucide-react'
 import toast from 'react-hot-toast'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 
 const COULEURS = [
@@ -117,7 +117,7 @@ export default function AdminLivraison() {
       }
       setModal(null)
       load()
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setSaving(false) }
   }
 
@@ -130,7 +130,7 @@ export default function AdminLivraison() {
       await api.delete(`/admin/zones-livraison/${id}`)
       toast.success('Zone supprimée')
       setZones(prev => prev.filter(z => z.id !== id))
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur') }
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
     finally { setDeleting(null) }
   }
 
@@ -153,7 +153,7 @@ export default function AdminLivraison() {
       await api.put('/admin/parametres/frais_courses_fcfa', { valeur: String(parseInt(coursesForm.frais) || 0) })
       await api.put('/admin/parametres/courses_gratuites_nb', { valeur: String(parseInt(coursesForm.gratuites) || 0) })
       toast.success('Frais de courses enregistrés')
-    } catch (e) { toast.error(e.response?.data?.detail || 'Erreur enregistrement') }
+    } catch (e) { toast.error(apiErr(e, 'Erreur enregistrement')) }
     finally { setCoursesSaving(false) }
   }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, Users, UserCheck, UserX, ChevronLeft, ChevronRight, Eye, X, Shield, ShieldOff, Mail, Phone, Calendar } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
@@ -42,7 +42,7 @@ export default function AdminClients() {
     if (search) params.q = search
     api.get('/admin/utilisateurs', { params })
       .then(r => setData(r.data))
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement des utilisateurs'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement des utilisateurs')))
       .finally(() => setLoading(false))
   }
 
@@ -78,7 +78,7 @@ export default function AdminClients() {
       fetchClients()
       if (detail) setDetail(prev => prev ? { ...prev, statut: newStatut } : null)
     } catch (e) {
-      setErreur(e?.response?.data?.detail || 'Erreur lors du changement de statut')
+      setErreur(apiErr(e, 'Erreur lors du changement de statut'))
     }
   }
 

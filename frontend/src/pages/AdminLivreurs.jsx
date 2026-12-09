@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, CheckCircle, XCircle, Bike, Shield, ShieldOff, Star, TrendingUp, Eye, X, MapPin, Plus, Pencil, Trash2, Phone, Mail, UserX, UserCheck } from 'lucide-react'
-import api from '../utils/api'
+import api, { apiErr } from '../utils/api'
 import { AdminLayout } from './Admin'
 import { useConfirm } from '../components/common/useConfirm'
 import Avatar from '../components/common/Avatar'
@@ -42,7 +42,7 @@ export default function AdminLivreurs() {
     setLoading(true)
     api.get('/admin/livreurs', { params: search ? { q: search } : {} })
       .then(r => setLivreurs(r.data))
-      .catch(e => setErreur(e?.response?.data?.detail || 'Erreur de chargement des livreurs'))
+      .catch(e => setErreur(apiErr(e, 'Erreur de chargement des livreurs')))
       .finally(() => setLoading(false))
   }
 
@@ -65,7 +65,7 @@ export default function AdminLivreurs() {
       await api.put(`/admin/livreurs/${livreurId}/verifier`)
       fetchLivreurs()
     } catch (e) {
-      setErreur(e?.response?.data?.detail || 'Erreur lors de la vérification')
+      setErreur(apiErr(e, 'Erreur lors de la vérification'))
     }
   }
 
@@ -99,7 +99,7 @@ export default function AdminLivreurs() {
       }
       setModal(null); fetchLivreurs()
     } catch (e2) {
-      setErreur(e2?.response?.data?.detail || 'Erreur lors de l\'enregistrement')
+      setErreur(apiErr(e2, 'Erreur lors de l\'enregistrement'))
     } finally { setSaving(false) }
   }
 
@@ -116,7 +116,7 @@ export default function AdminLivreurs() {
       await api.put(`/admin/livreurs/${l.id}`, { statut_compte: suspendu ? 'actif' : 'suspendu' })
       setOk(suspendu ? 'Livreur réactivé' : 'Livreur suspendu et mis hors ligne')
       fetchLivreurs()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur')) }
   }
 
   const supprimer = async (l) => {
@@ -128,7 +128,7 @@ export default function AdminLivreurs() {
     try {
       await api.delete(`/admin/livreurs/${l.id}`)
       setOk('Livreur supprimé'); fetchLivreurs()
-    } catch (e) { setErreur(e?.response?.data?.detail || 'Erreur de suppression') }
+    } catch (e) { setErreur(apiErr(e, 'Erreur de suppression')) }
   }
 
   // Stats
