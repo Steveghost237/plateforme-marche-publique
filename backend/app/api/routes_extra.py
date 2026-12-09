@@ -61,7 +61,7 @@ def detail_frais(distance_km: float, pointe: bool, db: Session, poids_kg: float 
     if zone is None:
         return {"frais_total": 1000, "frais_base": 1000, "part_distance": 0,
                 "part_poids": 0, "majoration": 0, "zone_nom": None,
-                "delai_min": 30, "delai_max": 60, "est_pointe": pointe}
+                "delai_min": 60, "delai_max": 90, "est_pointe": pointe}
 
     frais_base  = int(getattr(zone, 'frais_base_fcfa', None) or zone.frais_fcfa or 200)
     prix_km     = float(getattr(zone, 'prix_par_km_fcfa', None) or 50)
@@ -659,8 +659,8 @@ def admin_creer_zone(body: dict, db: Session = Depends(get_db), _=Depends(get_cu
         prix_par_kg_fcfa=body.get("prix_par_kg_fcfa", 100),
         majoration_pointe_pct=body.get("majoration_pointe_pct", 20),
         frais_fcfa=body.get("frais_fcfa", frais_base),  # champ legacy
-        delai_min=body.get("delai_min", 30),
-        delai_max=body.get("delai_max", 60),
+        delai_min=body.get("delai_min", 60),
+        delai_max=body.get("delai_max", 90),
         couleur_hex=body.get("couleur_hex", "#6B7280"),
         ordre=body.get("ordre", 0),
         actif=body.get("actif", True),

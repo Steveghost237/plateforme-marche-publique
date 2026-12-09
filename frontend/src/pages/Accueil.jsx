@@ -38,7 +38,7 @@ const HERO_SLIDES = [
   {
     img: '/images/accueil/photo-1556909114-f6e7ad7d3136.jpg',
     tag: 'Livraison Express',
-    title: 'Commandé,\nlivré en\nmoins d\'une heure',
+    title: 'Commandé,\nlivré en\n1h à 1h30',
     sub: 'Nos livreurs engagés couvrent Yaoundé et Douala, 7j/7, du matin au soir.',
     href: '/inscription',
   },
@@ -184,7 +184,7 @@ export default function Accueil() {
 
               {/* Stats */}
               <div className="flex flex-wrap items-center gap-8 mt-10 pt-8 border-t border-white/15">
-                {[['500+','Produits frais'],['30 min','Livraison moy.'],['4.9/5','Satisfaction']].map(([v,l]) => (
+                {[['500+','Produits frais'],['1h–1h30','Livraison moy.'],['4.9/5','Satisfaction']].map(([v,l]) => (
                   <div key={l}>
                     <div className="text-amber-400 font-serif font-bold text-2xl">{v}</div>
                     <div className="text-white/40 text-xs mt-0.5">{l}</div>
@@ -225,7 +225,7 @@ export default function Accueil() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-wrap justify-center gap-5 sm:gap-10">
             {[
-              [<Truck size={13}/>,   'Livraison en 30–60 min'],
+              [<Truck size={13}/>,   'Livraison en 1h – 1h30'],
               [<Shield size={13}/>,  'Produits vérifiés à la source'],
               [<MapPin size={13}/>,  'Yaoundé & Douala'],
               [<Clock size={13}/>,   'Ouvert 7j/7 · 7h–20h'],

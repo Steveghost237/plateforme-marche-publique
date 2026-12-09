@@ -12,7 +12,7 @@ export default function Footer({ className = '' }) {
             <img src="/logo-comebuy.png" alt="ComeBuy" className="h-18 w-auto" />
           </div>
           <p className="text-white/25 text-xs leading-relaxed mb-5">
-            Votre marché en ligne livré à domicile en moins d'une heure. Produits frais, menus camerounais, épices authentiques.
+            Votre marché en ligne livré à domicile en 1h à 1h30. Produits frais, menus camerounais, épices authentiques.
           </p>
           <div className="flex gap-2">
             {['f', 'in', 'tw', 'wa'].map(s => (

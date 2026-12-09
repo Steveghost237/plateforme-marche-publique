@@ -301,7 +301,7 @@ function AuthLayout({ title, subtitle, children }) {
         <div className="relative text-center px-12">
           <div className="text-7xl mb-6">🏪</div>
           <h2 className="font-serif text-white text-4xl font-bold mb-4">Marché·CM</h2>
-          <p className="text-white/60 text-lg leading-relaxed">Votre marché camerounais local livré à domicile, en moins d'une heure.</p>
+          <p className="text-white/60 text-lg leading-relaxed">Votre marché camerounais local livré à domicile, en 1h à 1h30.</p>
           <div className="mt-8 grid grid-cols-2 gap-4">
             {[['🛵','Livraison rapide'],['🌿','Produits frais'],['🇨🇲','100% local'],['⭐','Programme fidélité']].map(([e,l]) => (
               <div key={l} className="bg-white/5 rounded-xl p-3 flex items-center gap-2">

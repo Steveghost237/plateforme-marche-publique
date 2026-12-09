@@ -82,8 +82,8 @@ function GPSMap({ statut, livreurNom = 'Livreur' }) {
       {/* Overlay statut */}
       <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-lg px-2 py-1">
         <p className="text-[9px] font-bold text-[#0D2137]">
-          {statut === 'en_livraison' ? '🟢 En route · ~15 min' :
-           statut === 'en_cours_marche' ? '🟡 Au marché · ~25 min' :
+          {statut === 'en_livraison' ? '🟢 En route vers vous' :
+           statut === 'en_cours_marche' ? '🟡 Livreur au marché' :
            statut === 'prete' ? '🛍️ Prête · en attente du livreur' :
            statut === 'assignee' ? '🔵 Vers le marché' : '⏳ En attente'}
         </p>
@@ -179,8 +179,8 @@ export default function SuiviCommande() {
               <Clock size={13} className="text-amber-400 shrink-0"/>
               <div className="flex-1">
                 <p className="text-white text-xs font-bold">
-                  {commande.statut === 'en_livraison' ? 'Livraison estimée dans ~15 min' :
-                   commande.statut === 'en_cours_marche' ? 'Livreur au marché · ~25 min' :
+                  {commande.statut === 'en_livraison' ? 'Livraison estimée : 1h – 1h30 au total' :
+                   commande.statut === 'en_cours_marche' ? 'Livreur au marché — livraison sous 1h – 1h30' :
                    commande.statut === 'prete' ? 'Commande prête — un livreur va la récupérer' :
                    'Livreur en route vers le marché'}
                 </p>

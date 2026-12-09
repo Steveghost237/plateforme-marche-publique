@@ -21,7 +21,7 @@ const ZONE_DEFAUT = {
   prix_par_km_fcfa: 50,
   prix_par_kg_fcfa: 100,
   majoration_pointe_pct: 20,
-  delai_min: 30, delai_max: 60,
+  delai_min: 60, delai_max: 90,
   couleur_hex: '#3B82F6', ordre: 0, actif: true,
 }
 
@@ -448,13 +448,13 @@ export default function AdminLivraison() {
                   <label className="text-xs font-bold text-gray-400 block mb-1.5">Délai min (min)</label>
                   <input type="number" min="5"
                     className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]"
-                    value={form.delai_min} onChange={e => setForm(f=>({...f, delai_min: parseInt(e.target.value)||30}))}/>
+                    value={form.delai_min} onChange={e => setForm(f=>({...f, delai_min: parseInt(e.target.value)||60}))}/>
                 </div>
                 <div>
                   <label className="text-xs font-bold text-gray-400 block mb-1.5">Délai max (min)</label>
                   <input type="number" min="5"
                     className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]"
-                    value={form.delai_max} onChange={e => setForm(f=>({...f, delai_max: parseInt(e.target.value)||60}))}/>
+                    value={form.delai_max} onChange={e => setForm(f=>({...f, delai_max: parseInt(e.target.value)||90}))}/>
                 </div>
 
                 <div>

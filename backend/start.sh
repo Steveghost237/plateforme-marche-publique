@@ -69,6 +69,7 @@ python migrate_frais_courses.py
 # 2f. Zones de livraison par défaut (idempotent — n'insère que les zones absentes)
 echo "[2f/3] Verification zones de livraison..."
 python seed_zones_livraison.py
+python migrate_delais_zones.py
 
 # 2g. Alignement des images produits sur l'état audité (idempotent,
 #     n'écrase jamais un upload admin /uploads/)

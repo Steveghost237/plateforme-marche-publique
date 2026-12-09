@@ -123,8 +123,8 @@ class ZoneLivraison(Base):
     majoration_pointe_pct = Column(SmallInteger, default=20)   # % majoration Lun-Ven
     # Champ legacy conservé pour compatibilité
     frais_fcfa            = Column(Integer, default=1000)
-    delai_min             = Column(Integer, default=30)
-    delai_max             = Column(Integer, default=60)
+    delai_min             = Column(Integer, default=60)
+    delai_max             = Column(Integer, default=90)
     actif                 = Column(Boolean, default=True)
     couleur_hex           = Column(String(7), default="#6B7280")
     ordre                 = Column(SmallInteger, default=0)
