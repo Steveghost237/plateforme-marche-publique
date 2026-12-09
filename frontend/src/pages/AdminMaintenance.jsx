@@ -10,7 +10,7 @@ const CIBLES = [
     desc: 'Toutes les commandes avec leurs lignes, ingrédients, paiements et évaluations. Remet le compteur à MKT-00001, libère les livreurs occupés et remet leurs compteurs de gains à zéro (leurs comptes sont conservés).',
     dependDe: null },
   { key: 'clients', icon: <Users size={20}/>, titre: 'Comptes clients',
-    desc: 'Tous les comptes de rôle client : adresses, paniers, fidélité, favoris et notifications. Leurs suggestions non approuvées partent avec eux ; les approuvées sont conservées (réattribuées à l\'admin).',
+    desc: 'Tous les comptes de rôle client hors liste protégée : adresses, paniers, fidélité, favoris et notifications. Leurs suggestions non approuvées partent avec eux ; les approuvées sont conservées (réattribuées à l\'admin).',
     dependDe: 'commandes' },
 ]
 
@@ -91,7 +91,12 @@ export default function AdminMaintenance() {
                   <div className="p-2 rounded-lg bg-gray-50 text-gray-500">{c.icon}</div>
                   <div className="flex-1">
                     <p className="font-bold text-navy">{c.titre}</p>
-                    <p className="text-xs text-gray-400">{loading ? '…' : `${n} enregistrement(s)`}</p>
+                    <p className="text-xs text-gray-400">
+                      {loading ? '…' : `${n} enregistrement(s)`}
+                      {!loading && c.key === 'clients' && (apercu?.clients_proteges ?? 0) > 0 && (
+                        <span className="text-emerald-600 font-semibold"> · {apercu.clients_proteges} protégé(s)</span>
+                      )}
+                    </p>
                   </div>
                   <button
                     disabled={loading || !!enCours || n === 0 || !!bloque}

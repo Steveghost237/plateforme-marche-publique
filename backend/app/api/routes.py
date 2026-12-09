@@ -2178,10 +2178,25 @@ def _purge_commandes(db) -> int:
     return n
 
 
+# Numéros clients à conserver lors de la purge (comptes de démo/recette).
+# Comparaison sur les chiffres seuls : +237 6 11 11 11 11 = 611111111.
+CLIENTS_PROTEGES = {"237611111111", "611111111"}
+
+
+def _telephone_digits(tel) -> str:
+    return "".join(c for c in (tel or "") if c.isdigit())
+
+
+def _clients_purgeables(db):
+    """Comptes role='client' hors liste protégée."""
+    return [u for u in db.query(Utilisateur).filter(Utilisateur.role == "client").all()
+            if _telephone_digits(u.telephone) not in CLIENTS_PROTEGES]
+
+
 def _purge_clients(db, admin_id) -> int:
     if db.query(Commande).count():
         raise HTTPException(409, "Purgez d'abord les commandes — des clients y sont encore référencés")
-    ids = [r[0] for r in db.query(Utilisateur.id).filter(Utilisateur.role == "client").all()]
+    ids = [u.id for u in _clients_purgeables(db)]
     if not ids: return 0
     compte_ids = [r[0] for r in db.query(FideliteCompte.id).filter(FideliteCompte.utilisateur_id.in_(ids)).all()]
     if compte_ids:
@@ -2216,7 +2231,9 @@ def maintenance_apercu(db: Session = Depends(get_db), _=Depends(get_current_admi
         "commandes":   db.query(Commande).count(),
         "paiements":   db.query(Paiement).count(),
         "evaluations": db.query(Evaluation).count(),
-        "clients":     db.query(Utilisateur).filter(Utilisateur.role == "client").count(),
+        "clients":     len(_clients_purgeables(db)),
+        "clients_proteges": db.query(Utilisateur).filter(Utilisateur.role == "client").count()
+                            - len(_clients_purgeables(db)),
     }
 
 
