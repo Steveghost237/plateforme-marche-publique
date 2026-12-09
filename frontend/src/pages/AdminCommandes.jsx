@@ -419,6 +419,8 @@ export default function AdminCommandes() {
                 ['Montant', `${modal.commande.total_fcfa?.toLocaleString()} FCFA`],
                 ['Sous-total', `${modal.commande.sous_total_fcfa?.toLocaleString()} FCFA`],
                 ['Frais livraison', `${modal.commande.frais_livraison?.toLocaleString()} FCFA`],
+                (modal.commande.frais_courses_fcfa || detailFull?.frais_courses_fcfa) > 0 &&
+                  ['Frais de courses', `${(modal.commande.frais_courses_fcfa || detailFull?.frais_courses_fcfa).toLocaleString()} FCFA`],
                 ['Paiement', detailFull?.a_encaisser
                   ? `💵 Espèces — ${detailFull.total_fcfa?.toLocaleString()} F à encaisser à la livraison`
                   : ({especes:'Espèces', cash:'Espèces', mtn_mobile_money:'MTN MoMo', orange_money:'Orange Money', stripe:'Carte (Stripe)', paypal:'PayPal'}[detailFull?.mode_paiement || modal.commande.mode_paiement] || null)],

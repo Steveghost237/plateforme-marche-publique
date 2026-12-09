@@ -13,7 +13,7 @@ from app.models.models import (Section, Produit, Ingredient, Adresse, Commande, 
     FideliteAvantage,
     Notification, Evaluation, Utilisateur, Parametre, ListeFavorite, ListeFavoriteLigne, ZoneLivraison,
     Temoignage, PointAchat, PanierItem, SuggestionProduit, VoteSuggestion)
-from app.api.routes_extra import calculer_frais_livraison, haversine, MARCHE_LAT, MARCHE_LON, est_heure_pointe, heure_cameroun, geocoder_adresse
+from app.api.routes_extra import calculer_frais_livraison, haversine, MARCHE_LAT, MARCHE_LON, est_heure_pointe, heure_cameroun, geocoder_adresse, frais_courses_pour
 from app.services.email_service import send_acceptation_emails, is_valid_email, send_welcome_email
 from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, ProduitCreateIn, AdresseIn,
     AdresseOut, CommandeCreateIn, CommandeOut, EvaluationIn, SondageIn, PaiementOut, FideliteOut, FideliteTxOut,
@@ -425,6 +425,10 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
     else:
         frais = max(1000, frais)
 
+    # Frais de courses au marché (revenu ComeBuy) : gratuits sur les N
+    # premières commandes non annulées du client, configurables en admin.
+    frais_courses = 0 if frais == 0 else frais_courses_pour(db, user.id)[0]
+
     # Avantage fidélité (coupon échangé) — validé et appliqué côté serveur
     avantage = None
     if p.avantage_id:
@@ -461,7 +465,7 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
     if livraison_offerte:
         reduction += frais
 
-    total = max(0, sous_total + frais - reduction)
+    total = max(0, sous_total + frais + frais_courses - reduction)
     statut_initial   = "prix_a_confirmer" if prix_a_confirmer else "en_attente_paiement"
 
     # Chaque checkout crée une NOUVELLE commande — aucune commande existante n'est
@@ -469,7 +473,8 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
     cmd = Commande(numero=_numero(db), client_id=user.id, adresse_id=p.adresse_id,
                    point_achat_id=pa_cmd.id if pa_cmd else None,
                    creneau=p.creneau, date_livraison=p.date_livraison,
-                   sous_total_fcfa=sous_total, frais_livraison=frais, total_fcfa=total,
+                   sous_total_fcfa=sous_total, frais_livraison=frais,
+                   frais_courses_fcfa=frais_courses, total_fcfa=total,
                    reduction_points=reduction,
                    points_gagnes=total//500, statut=statut_initial, note_client=p.note_client)
     db.add(cmd); db.flush()
@@ -528,6 +533,7 @@ def get_commande(cmd_id: UUID, db: Session = Depends(get_db), user=Depends(get_c
         "creneau": cmd.creneau,
         "date_livraison": str(cmd.date_livraison) if cmd.date_livraison else None,
         "sous_total_fcfa": cmd.sous_total_fcfa, "frais_livraison": cmd.frais_livraison,
+        "frais_courses_fcfa": cmd.frais_courses_fcfa or 0,
         "reduction_points": cmd.reduction_points, "total_fcfa": cmd.total_fcfa,
         "points_gagnes": cmd.points_gagnes,
         "note_client": cmd.note_client,
@@ -800,6 +806,7 @@ def confirmer_paiement(cmd_id: UUID, db: Session = Depends(get_db), user=Depends
                       for l in cmd.lignes]
             send_invoice_email(user.email, user.nom_complet or "Client", cmd.numero, lignes,
                                cmd.sous_total_fcfa or 0, cmd.frais_livraison or 0, cmd.total_fcfa or 0,
+                               frais_courses=cmd.frais_courses_fcfa or 0,
                                adresse=f"{adr.quartier}, {adr.ville}" if adr else "",
                                creneau=cmd.creneau or "",
                                date_livraison=str(cmd.date_livraison or ""))
@@ -1001,6 +1008,7 @@ def cmd_en_cours(db: Session = Depends(get_db), user=Depends(get_current_user)):
             "assignee_at": c.assignee_at.isoformat() if c.assignee_at else None,
             "prete": c.prete_at is not None,
             "frais_livraison": c.frais_livraison,
+            "frais_courses_fcfa": c.frais_courses_fcfa or 0,
             "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "avantage": _avantage_info(c.id, db),
         })
@@ -1219,6 +1227,7 @@ def admin_commandes(page: int = 1, statut: str = None, db: Session = Depends(get
             "id": str(c.id), "numero": c.numero, "statut": c.statut,
             "total_fcfa": c.total_fcfa, "sous_total_fcfa": c.sous_total_fcfa,
             "frais_livraison": c.frais_livraison, "creneau": c.creneau,
+            "frais_courses_fcfa": c.frais_courses_fcfa or 0,
             "prete_at": c.prete_at.isoformat() if c.prete_at else None,
             "mode_paiement": c.paiements[0].mode if c.paiements else None,
             "date_livraison": str(c.date_livraison) if c.date_livraison else None,
@@ -1266,6 +1275,7 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
         **({"rentabilite": bilan_commande(c)} if user.role in ("admin", "super_admin") else {}),
         "id": str(c.id), "numero": c.numero, "statut": c.statut,
         "sous_total_fcfa": c.sous_total_fcfa, "frais_livraison": c.frais_livraison,
+        "frais_courses_fcfa": c.frais_courses_fcfa or 0,
         "reduction_points": c.reduction_points, "total_fcfa": c.total_fcfa,
         "points_gagnes": c.points_gagnes,
         "creneau": c.creneau, "date_livraison": str(c.date_livraison) if c.date_livraison else None,
@@ -1330,7 +1340,7 @@ def admin_confirmer_prix(cmd_id: UUID, body: dict = None, db: Session = Depends(
             raise HTTPException(400, f"Prix manquant ou invalide pour « {l.note_ligne or 'un article'} »")
         l.prix_unitaire = v; l.prix_total = v * l.quantite
     c.sous_total_fcfa = sum(l.prix_total or 0 for l in lignes)
-    c.total_fcfa      = c.sous_total_fcfa + (c.frais_livraison or 0) - (c.reduction_points or 0)
+    c.total_fcfa      = c.sous_total_fcfa + (c.frais_livraison or 0) + (c.frais_courses_fcfa or 0) - (c.reduction_points or 0)
     c.points_gagnes   = c.total_fcfa // 500
     c.statut          = "en_attente_paiement"
     pmt = db.query(Paiement).filter(Paiement.commande_id == c.id).first()
@@ -1926,6 +1936,7 @@ def historique_livreur(db: Session = Depends(get_db), user=Depends(get_current_u
         "id": str(c.id), "numero": c.numero, "statut": c.statut,
         "total_fcfa": c.total_fcfa, "sous_total_fcfa": c.sous_total_fcfa,
         "frais_livraison": c.frais_livraison,
+        "frais_courses_fcfa": c.frais_courses_fcfa or 0,
         "gain_fcfa": c.frais_livraison or 0,
         "creneau": c.creneau,
         "date_livraison": c.date_livraison.isoformat() if c.date_livraison else None,

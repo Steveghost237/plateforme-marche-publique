@@ -186,6 +186,7 @@ class CommandeOut(BaseModel):
     date_livraison: Optional[date] = None
     sous_total_fcfa: int
     frais_livraison: int
+    frais_courses_fcfa: int = 0
     reduction_points: int
     total_fcfa: int
     points_gagnes: int

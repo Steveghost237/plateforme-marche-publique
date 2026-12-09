@@ -264,6 +264,7 @@ class Commande(Base):
     date_livraison      = Column(Date)
     sous_total_fcfa     = Column(Integer, default=0)
     frais_livraison     = Column(Integer, default=1000)
+    frais_courses_fcfa  = Column(Integer, default=0)   # frais de courses au marché (revenu ComeBuy, snapshot)
     reduction_points    = Column(Integer, default=0)
     total_fcfa          = Column(Integer, default=0)
     points_gagnes       = Column(Integer, default=0)

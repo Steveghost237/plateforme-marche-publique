@@ -64,6 +64,7 @@ python migrate_otp_cooldown.py
 echo "[2e-bis/3] Regularisation gains livreur..."
 python migrate_gains_livreur_avantages.py --apply
 python migrate_a_encaisser.py
+python migrate_frais_courses.py
 
 # 2f. Zones de livraison par défaut (idempotent — n'insère que les zones absentes)
 echo "[2f/3] Verification zones de livraison..."

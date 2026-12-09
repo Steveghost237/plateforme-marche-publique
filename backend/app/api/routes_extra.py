@@ -12,12 +12,12 @@ from sqlalchemy import func, or_
 from uuid import UUID
 
 from app.core.database import get_db
-from app.core.security import get_current_user, get_current_admin, get_current_staff
+from app.core.security import get_current_user, get_current_admin, get_current_staff, get_optional_user
 from app.models.models import (
     Section, Produit, Adresse, ZoneLivraison, Commande,
     SuggestionProduit, VoteSuggestion, HistoriquePrix,
     FideliteCompte, FideliteTransaction, Notification, Utilisateur,
-    Ingredient, PanierItem
+    Ingredient, PanierItem, Parametre
 )
 
 # ──────────────────────────────────────────────
@@ -96,6 +96,25 @@ def detail_frais(distance_km: float, pointe: bool, db: Session, poids_kg: float 
 def calculer_frais_livraison(distance_km: float, pointe: bool, db: Session, poids_kg: float = 0.0) -> int:
     return detail_frais(distance_km, pointe, db, poids_kg)["frais_total"]
 
+# ── FRAIS DE COURSES (paramétrables, revenu ComeBuy) ───────────
+def param_int(db: Session, cle: str, defaut: int) -> int:
+    p = db.query(Parametre).filter(Parametre.cle == cle).first()
+    try: return int(p.valeur) if p else defaut
+    except (TypeError, ValueError): return defaut
+
+def frais_courses_pour(db: Session, client_id) -> tuple:
+    """(montant_du, courses_gratuites_restantes).
+    Les N premières commandes non annulées du client sont sans frais de
+    courses ; ensuite le montant configuré s'applique à chaque commande."""
+    montant = param_int(db, "frais_courses_fcfa", 500)
+    nb_gratuites = param_int(db, "courses_gratuites_nb", 3)
+    if client_id is None:
+        return montant, nb_gratuites
+    n = (db.query(Commande)
+         .filter(Commande.client_id == client_id, Commande.statut != "annulee").count())
+    restantes = max(0, nb_gratuites - n)
+    return (0 if restantes > 0 else montant), restantes
+
 def get_zone_pour_distance(distance_km: float, db: Session):
     z, _ = _get_zone(distance_km, db)
     return z
@@ -143,8 +162,10 @@ def geocoder_adresse(adr, db):
         pass
 
 @zones_router.post("/calcul")
-def calculer_frais(body: dict, db: Session = Depends(get_db)):
-    """Calcule les frais de livraison (formule combinée distance + poids)."""
+def calculer_frais(body: dict, db: Session = Depends(get_db), user=Depends(get_optional_user)):
+    """Calcule les frais de livraison (formule combinée distance + poids)
+    et les frais de courses applicables (gratuits sur les N premières
+    commandes du client connecté)."""
     lat        = body.get("latitude")
     lon        = body.get("longitude")
     adresse_id = body.get("adresse_id")
@@ -160,11 +181,15 @@ def calculer_frais(body: dict, db: Session = Depends(get_db)):
                 lat = float(adr.latitude)
                 lon = float(adr.longitude)
 
+    frais_courses, restantes = frais_courses_pour(db, user.id if user else None)
+
     if lat is None or lon is None:
         return {"frais_fcfa": 1000, "frais_total": 1000, "distance_km": None,
                 "message": "Coordonnées manquantes — tarif forfaitaire",
                 "frais_base": 1000, "part_distance": 0, "part_poids": 0,
-                "majoration": 0, "est_pointe": False, "poids_kg": poids_kg}
+                "majoration": 0, "est_pointe": False, "poids_kg": poids_kg,
+                "frais_courses_fcfa": frais_courses,
+                "courses_gratuites_restantes": restantes}
 
     dep_lat, dep_lon, pa = point_depart(db, lat, lon)
     dist   = haversine(dep_lat, dep_lon, lat, lon)
@@ -174,6 +199,8 @@ def calculer_frais(body: dict, db: Session = Depends(get_db)):
     # Alias frais_fcfa pour compatibilité frontend
     d["frais_fcfa"] = d["frais_total"]
     d["point_depart"] = pa.nom if pa else "Marché Mokolo"
+    d["frais_courses_fcfa"] = frais_courses
+    d["courses_gratuites_restantes"] = restantes
     return d
 
 # ══════════════════════════════════════════════

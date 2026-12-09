@@ -60,7 +60,8 @@ export function Panier() {
 
   const fraisLiv  = selectionnes.length > 0 && selectionnes.every(l => l.produit.id === PRODUIT_TEST)
     ? 0 : Math.max(1000, fraisInfo ? (fraisInfo.frais_total ?? fraisInfo.frais_fcfa ?? 1000) : 1000)
-  const total     = sousTotal + fraisLiv
+  const fraisCourses = fraisLiv === 0 ? 0 : (fraisInfo?.frais_courses_fcfa ?? 500)
+  const total     = sousTotal + fraisLiv + fraisCourses
   const points    = Math.floor(total / 500)
 
   // Grouper par section
@@ -244,6 +245,18 @@ export function Panier() {
                 </span>
                 <span>{fraisLiv.toLocaleString()} F</span>
               </div>
+              <div className="flex justify-between text-gray-500">
+                <span>Frais de courses au marché
+                  {(fraisInfo?.courses_gratuites_restantes ?? 0) > 0 && (
+                    <span className="block text-[9px] text-green-600 font-semibold">
+                      {fraisInfo.courses_gratuites_restantes} course{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''} gratuite{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''} restante{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </span>
+                <span className={fraisCourses === 0 ? 'text-green-600 font-semibold' : ''}>
+                  {fraisCourses === 0 ? 'Offerts 🎁' : `${fraisCourses.toLocaleString()} F`}
+                </span>
+              </div>
               {/* Points */}
               <div className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 px-2.5 py-1.5 rounded-lg">
                 <Star size={11} fill="currentColor"/> +{points} points fidélité gagnés
@@ -363,7 +376,8 @@ export function Checkout() {
         : avActif.type_avantage === 'produit' ? (parseInt(avActif.valeur_avantage) || 0) : 0, sousTotal)
     : 0
   const fraisEff = avActif?.type_avantage === 'livraison' ? 0 : fraisLiv
-  const total    = Math.max(0, sousTotal + fraisEff - reductionAv)
+  const fraisCourses = fraisLiv === 0 ? 0 : (fraisInfo?.frais_courses_fcfa ?? 500)
+  const total    = Math.max(0, sousTotal + fraisEff + fraisCourses - reductionAv)
   const points   = Math.floor(total / 500)
 
   useEffect(() => {
@@ -423,7 +437,7 @@ export function Checkout() {
       // Articles « au marché » : pas de paiement tant que l'agent n'a pas fixé les prix
       if (cmd.statut === 'prix_a_confirmer') {
         setCmdNumero(cmd.numero); setLignesSnap(lignesSel)
-        setTotauxSnap({ sous: sousTotal, frais: fraisEff, total, points, reduction: reductionAv })
+        setTotauxSnap({ sous: sousTotal, frais: fraisEff, courses: fraisCourses, total, points, reduction: reductionAv })
         setPrixAConfirmer(true)
         removeKeys(lignesSel.map(l => l.key || l.produit.id))
         setStep(4); return
@@ -479,7 +493,7 @@ export function Checkout() {
       }
       setCmdNumero(cmd.numero)
       setLignesSnap(lignesSel)
-      setTotauxSnap({ sous: sousTotal, frais: fraisEff, total, points, reduction: reductionAv })
+      setTotauxSnap({ sous: sousTotal, frais: fraisEff, courses: fraisCourses, total, points, reduction: reductionAv })
       // Ne retirer que les articles commandés — les décochés restent au panier
       removeKeys(lignesSel.map(l => l.key || l.produit.id))
       setStep(4)
@@ -542,6 +556,18 @@ export function Checkout() {
               <span>Sous-total produits</span>
               <span>{totauxSnap.sous.toLocaleString()} F</span>
             </div>
+
+            {(totauxSnap.courses || 0) > 0 ? (
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Frais de courses au marché</span>
+                <span className="font-semibold text-[#0D2137]">{totauxSnap.courses.toLocaleString()} F</span>
+              </div>
+            ) : (
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Frais de courses au marché</span>
+                <span className="text-green-600 font-semibold">Offerts 🎁</span>
+              </div>
+            )}
 
             {/* Détail livraison — masqué quand le calcul est plafonné au minimum (≤ 1 000 F) */}
             {(totauxSnap.frais || 0) <= 1000 ? (
@@ -854,6 +880,19 @@ export function Checkout() {
                 {avActif?.type_avantage === 'livraison'
                   ? <><span className="line-through text-gray-300 mr-1">{fraisLiv.toLocaleString()} F</span><span className="text-green-600 font-bold">Offerte 🎁</span></>
                   : `${fraisLiv.toLocaleString()} F`}
+              </span>
+            </div>
+            {/* Frais de courses au marché */}
+            <div className="flex justify-between text-gray-500">
+              <span>Courses au marché
+                {(fraisInfo?.courses_gratuites_restantes ?? 0) > 0 && (
+                  <span className="block text-[9px] text-green-600 font-semibold">
+                    {fraisInfo.courses_gratuites_restantes} course{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''} gratuite{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''} restante{fraisInfo.courses_gratuites_restantes > 1 ? 's' : ''}
+                  </span>
+                )}
+              </span>
+              <span className={fraisCourses === 0 ? 'text-green-600 font-semibold' : 'text-[#0D2137] font-semibold'}>
+                {fraisCourses === 0 ? 'Offerts 🎁' : `${fraisCourses.toLocaleString()} F`}
               </span>
             </div>
             {reductionAv > 0 && (

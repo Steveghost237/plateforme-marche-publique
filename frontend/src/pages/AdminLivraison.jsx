@@ -53,6 +53,8 @@ export default function AdminLivraison() {
   const [simPointe, setSimPointe] = useState(false)
   const [simResult, setSimResult] = useState(null)
   const [simLoading, setSimLoading] = useState(false)
+  const [coursesForm, setCoursesForm]   = useState({ frais: '500', gratuites: '3' })
+  const [coursesSaving, setCoursesSaving] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -66,6 +68,10 @@ export default function AdminLivraison() {
   useEffect(() => {
     load()
     api.get('/admin/points-achat').then(({ data }) => setMarches(data.filter(m => m.actif))).catch(() => {})
+    api.get('/admin/parametres').then(({ data }) => {
+      const get = (cle) => (data || []).find(p => p.cle === cle)?.valeur
+      setCoursesForm({ frais: get('frais_courses_fcfa') ?? '500', gratuites: get('courses_gratuites_nb') ?? '3' })
+    }).catch(() => {})
   }, [])
 
   const openCreer = () => {
@@ -141,6 +147,16 @@ export default function AdminLivraison() {
     finally { setSimLoading(false) }
   }
 
+  const saveCourses = async () => {
+    setCoursesSaving(true)
+    try {
+      await api.put('/admin/parametres/frais_courses_fcfa', { valeur: String(parseInt(coursesForm.frais) || 0) })
+      await api.put('/admin/parametres/courses_gratuites_nb', { valeur: String(parseInt(coursesForm.gratuites) || 0) })
+      toast.success('Frais de courses enregistrés')
+    } catch (e) { toast.error(e.response?.data?.detail || 'Erreur enregistrement') }
+    finally { setCoursesSaving(false) }
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       {ConfirmDialog}
@@ -188,6 +204,46 @@ export default function AdminLivraison() {
                 <span className="flex items-center gap-1 text-gray-400">✓ Majoration aussi le weekend</span>
                 <span className="flex items-center gap-1 text-green-600">✓ Minimum 1000 FCFA · jamais gratuite</span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Frais de courses au marché */}
+        <div className="bg-white rounded-2xl shadow-sm p-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center shrink-0">
+              <Truck size={18} className="text-amber-500"/>
+            </div>
+            <div className="flex-1">
+              <p className="font-bold text-[#0D2137] text-sm">Frais de courses au marché</p>
+              <p className="text-gray-400 text-xs mt-0.5">Ajoutés aux frais de livraison à chaque commande — revenu ComeBuy, le gain du livreur n'est pas affecté</p>
+              <div className="flex flex-wrap items-end gap-3 mt-3">
+                <div>
+                  <label className="text-[10px] font-semibold text-gray-500 uppercase">Montant par commande</label>
+                  <div className="flex items-center gap-1 mt-1">
+                    <input type="number" min="0" value={coursesForm.frais}
+                      onChange={e => setCoursesForm(f => ({ ...f, frais: e.target.value }))}
+                      className="w-24 border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"/>
+                    <span className="text-xs text-gray-400">FCFA</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-semibold text-gray-500 uppercase">Courses gratuites / client</label>
+                  <div className="flex items-center gap-1 mt-1">
+                    <input type="number" min="0" value={coursesForm.gratuites}
+                      onChange={e => setCoursesForm(f => ({ ...f, gratuites: e.target.value }))}
+                      className="w-20 border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"/>
+                    <span className="text-xs text-gray-400">premières</span>
+                  </div>
+                </div>
+                <button onClick={saveCourses} disabled={coursesSaving}
+                  className="bg-[#0D2137] text-white font-bold px-4 py-1.5 rounded-lg text-sm hover:bg-[#1a3a5c] transition-colors disabled:opacity-40">
+                  {coursesSaving ? '…' : 'Enregistrer'}
+                </button>
+              </div>
+              <p className="text-[10px] text-gray-400 mt-2">
+                Le client paie {parseInt(coursesForm.frais) || 0} F par commande, sauf ses {parseInt(coursesForm.gratuites) || 0} premières commandes où il ne paie que la livraison.
+              </p>
             </div>
           </div>
         </div>

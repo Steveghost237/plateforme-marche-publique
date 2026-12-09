@@ -744,6 +744,7 @@ export function Aide() {
   const FAQ = [
     { q: 'Comment passer une commande ?', a: 'Parcourez le catalogue, ajoutez des produits au panier, puis finalisez votre commande en choisissant un créneau de livraison et un mode de paiement.' },
     { q: 'Quels sont les frais de livraison ?', a: 'Les frais de livraison sont calculés selon la distance et le poids, avec un minimum de 1000 FCFA. Aucune livraison n\'est gratuite.' },
+    { q: 'Que sont les frais de courses ?', a: 'Ils couvrent l\'achat de vos produits au marché par nos agents. Vos 3 premières commandes en sont exemptées : vous ne payez que la livraison.' },
     { q: 'Comment fonctionne le programme fidélité ?', a: 'Vous gagnez 1 point par tranche de 500 FCFA dépensés. Accumulez des points pour monter de niveau et débloquer des récompenses.' },
     { q: 'Comment annuler une commande ?', a: 'Vous pouvez annuler une commande tant qu\'elle n\'a pas encore été assignée à un livreur, depuis la page Mes Commandes.' },
     { q: 'Quels modes de paiement acceptez-vous ?', a: 'MTN Mobile Money, Orange Money, et paiement en espèces à la livraison.' },

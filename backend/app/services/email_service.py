@@ -170,7 +170,7 @@ def _html_welcome(nom: str, telephone: str, role: str, mot_de_passe: str = None)
 
 def _html_invoice(nom: str, numero: str, lignes: list, sous_total: int,
                   frais_livraison: int, total: int, adresse: str,
-                  creneau: str, date_livraison: str) -> str:
+                  creneau: str, date_livraison: str, frais_courses: int = 0) -> str:
     nom_safe    = _s(nom) or "Client"
     num_safe    = _s(numero)
     adr_safe    = _s(adresse)
@@ -214,6 +214,7 @@ def _html_invoice(nom: str, numero: str, lignes: list, sous_total: int,
     <div style="border-top:2px solid #F3F4F6;margin-top:12px;padding-top:12px">
       <div class="info-row"><span class="info-label">Sous-total</span><span class="info-val">{sous_total:,} FCFA</span></div>
       <div class="info-row"><span class="info-label">Frais de livraison</span><span class="info-val">{frais_livraison:,} FCFA</span></div>
+      {f'<div class="info-row"><span class="info-label">Frais de courses au marché</span><span class="info-val">{frais_courses:,} FCFA</span></div>' if frais_courses else ''}
       <div class="total">Total : {total:,} FCFA</div>
     </div>
     <div class="warn" style="background:#F0FDF4;border-color:#16A34A;color:#166534">
@@ -465,11 +466,11 @@ def send_acceptation_emails(client_email: str, client_nom: str,
 def send_invoice_email(to_email: str, nom: str, numero: str, lignes: list,
                        sous_total: int, frais_livraison: int, total: int,
                        adresse: str = "", creneau: str = "",
-                       date_livraison: str = "") -> dict:
+                       date_livraison: str = "", frais_courses: int = 0) -> dict:
     """Envoie la facture/confirmation de commande par email."""
     return _send_email(
         to_email,
         f"ComeBuy — Confirmation commande #{numero}",
         _html_invoice(nom, numero, lignes, sous_total, frais_livraison,
-                      total, adresse, creneau, date_livraison),
+                      total, adresse, creneau, date_livraison, frais_courses),
     )

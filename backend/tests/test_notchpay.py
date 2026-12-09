@@ -667,8 +667,10 @@ class TestPayloadIntegrite:
             _make_httpx_response(200, charge_body),
         )
         with patch("app.services.payment_service.NOTCHPAY_PUBLIC_KEY", "pk_live"), \
+             patch("app.services.payment_service.settings") as mock_settings, \
              patch("httpx.AsyncClient", return_value=ctx):
+            mock_settings.FRONTEND_URL = "https://comebuy.shop"
             from app.services.payment_service import initier_paiement
             await initier_paiement(5000, "+237670000001", None, "TX_NOEMAIL")
         init_json = client.post.call_args_list[0][1].get("json") or {}
-        assert "@comebuy.cm" in init_json.get("email", "")
+        assert "@comebuy.shop" in init_json.get("email", "")
