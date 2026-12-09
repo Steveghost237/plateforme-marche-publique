@@ -143,3 +143,86 @@ def _verify_stripe_signature(payload: bytes, sig_header: str, secret: str) -> No
     expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, v1):
         raise ValueError("Signature mismatch")
+
+
+# ══════════════════════════════════════════════════════════
+# SASPAY WEBHOOK
+# ══════════════════════════════════════════════════════════
+
+SASPAY_WEBHOOK_SECRET = os.environ.get("SASPAY_WEBHOOK_SECRET", "")
+
+
+@webhook_router.post("/saspay")
+async def saspay_webhook(request: Request, db: Session = Depends(get_db)):
+    """
+    SaasPay envoie un POST dès qu'un paiement change de statut (event transaction.*).
+    Vérification conforme à la spec :
+      - header X-Webhook-Signature : HMAC-SHA256 hex minuscules
+      - header X-Webhook-Timestamp : secondes Unix, rejeté si écart > 300 s
+      - message signé : f"{timestamp}.{corps brut}" avec le signing_secret
+    """
+    body = await request.body()
+
+    # ── Vérification signature (si secret configuré) ────────
+    if SASPAY_WEBHOOK_SECRET:
+        sig_header = request.headers.get("x-webhook-signature", "")
+        timestamp = request.headers.get("x-webhook-timestamp", "")
+        # 1. Rejeter si le timestamp s'écarte de plus de 300 secondes
+        try:
+            ecart = abs(datetime.utcnow().timestamp() - int(timestamp))
+        except (ValueError, TypeError):
+            ecart = 9999
+        if ecart > 300:
+            raise HTTPException(401, "Webhook expiré (timestamp invalide)")
+        # 2. Recalculer la signature sur f"{timestamp}.{corps brut}"
+        signed = f"{timestamp}.".encode() + body
+        expected = hmac.new(
+            SASPAY_WEBHOOK_SECRET.encode(), signed, hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(expected, sig_header.lower()):
+            raise HTTPException(401, "Signature invalide")
+    else:
+        print("[SASPAY WEBHOOK] ⚠️ SASPAY_WEBHOOK_SECRET non configuré — signature non vérifiée")
+
+    try:
+        data = json.loads(body.decode())
+    except Exception:
+        raise HTTPException(400, "Payload JSON invalide")
+
+    event = data.get("event") or data.get("type") or ""
+    payload = data.get("data") or data
+    payment_id = payload.get("id") or payload.get("payment_id") or ""
+    status = (payload.get("status") or "").lower()
+    metadata = payload.get("metadata") or {}
+    ref_cmd = metadata.get("reference_commande") or payload.get("reference") or ""
+
+    print(f"[SASPAY WEBHOOK] event={event} payment={payment_id} status={status} ref={ref_cmd}")
+
+    if status not in ("success", "successful", "completed", "complete"):
+        return {"received": True, "status": status}
+
+    # Retrouver la commande via la référence externe du paiement ou le numéro
+    pmt = None
+    cmd = None
+    if payment_id:
+        pmt = db.query(Paiement).filter(Paiement.reference_externe == payment_id).first()
+    if pmt:
+        cmd = db.query(Commande).filter(Commande.id == pmt.commande_id).first()
+    elif ref_cmd:
+        cmd = db.query(Commande).filter(Commande.numero == ref_cmd).first()
+        if cmd:
+            pmt = db.query(Paiement).filter(Paiement.commande_id == cmd.id).first()
+
+    if not cmd:
+        print(f"[SASPAY WEBHOOK] Commande introuvable (payment={payment_id}, ref={ref_cmd})")
+        return {"received": True, "error": "commande introuvable"}
+
+    # Sécurité : revérifier le statut côté API avant de livrer
+    from app.services.payment_service import verifier_paiement_saspay
+    verif = await verifier_paiement_saspay(payment_id) if payment_id else {"success": False}
+    if verif.get("success") and (verif.get("status") or "").lower() in ("success", "successful", "completed", "complete"):
+        _marquer_payee(cmd, pmt, db, "SaasPay")
+    else:
+        print(f"[SASPAY WEBHOOK] Statut API non confirmé pour {payment_id}: {verif}")
+
+    return {"received": True}

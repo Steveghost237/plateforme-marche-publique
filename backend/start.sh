@@ -2,6 +2,7 @@
 set -e
 
 echo "=== Demarrage ComeBuy API ==="
+python migrate_prix_achat.py
 
 # 1. Créer les tables + comptes de base (idempotent)
 echo "[1/3] Initialisation tables et comptes..."
@@ -56,6 +57,13 @@ echo "[2e/3] Migration points d'achat..."
 python migrate_points_achat.py
 python migrate_poids_produits.py
 python migrate_ingredients_bornes.py
+python migrate_otp_cooldown.py
+
+# 2e-bis. Régularisation gains livreur (livraison offerte) — idempotent :
+#     ne touche que les commandes liées à un avantage livraison avec frais = 0.
+echo "[2e-bis/3] Regularisation gains livreur..."
+python migrate_gains_livreur_avantages.py --apply
+python migrate_a_encaisser.py
 
 # 2f. Zones de livraison par défaut (idempotent — n'insère que les zones absentes)
 echo "[2f/3] Verification zones de livraison..."

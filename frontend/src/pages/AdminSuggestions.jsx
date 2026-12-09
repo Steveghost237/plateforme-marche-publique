@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import api, { getImageUrl, apiErr } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
 import IngredientEditor from '../components/common/IngredientEditor'
+import { erreurPrixAchat } from '../utils/prixAchat'
 
 const STATUT_TABS = [
   { key: 'en_attente', label: 'En attente', color: 'text-amber-600 bg-amber-50 border-amber-200' },
@@ -38,7 +39,7 @@ export default function AdminSuggestions() {
 
   const openApprouver = (s) => {
     setSelected(s)
-    setEditForm({ nom: s.nom, description: s.description || '', prix_fcfa: s.prix_suggere_fcfa || '', note_admin: '',
+    setEditForm({ nom: s.nom, description: s.description || '', prix_fcfa: s.prix_suggere_fcfa || '', prix_achat_fcfa:'', note_admin: '',
                   est_menu: !!s.est_menu, ingredients: s.ingredients || [], image_url: s.image_url || null, image_file: null })
     setModal('approuver')
   }
@@ -54,6 +55,10 @@ export default function AdminSuggestions() {
     if (editForm.est_menu && (!editForm.ingredients || editForm.ingredients.length === 0)) {
       toast.error('Un menu doit avoir au moins un ingrédient'); return
     }
+    const erreur = editForm.est_menu
+      ? (editForm.ingredients || []).filter(i => i.nom?.trim()).map(i => erreurPrixAchat(i, true)).find(Boolean)
+      : erreurPrixAchat(editForm)
+    if (erreur) { toast.error(erreur); return }
     setSavingAppr(true)
     try {
       let image_url = editForm.image_url
@@ -221,6 +226,14 @@ export default function AdminSuggestions() {
                   value={editForm.nom} onChange={e => setEditForm(f=>({...f, nom:e.target.value}))}/>
               </div>
               {!editForm.est_menu && (
+                <label className="block text-xs text-gray-500">Prix incognito unitaire (F) * — obligatoire, privé
+                  <input type="number" required min="0" step="1" placeholder="Obligatoire"
+                    className="w-full border rounded-xl px-3 py-2 mt-1"
+                    value={editForm.prix_achat_fcfa ?? ''}
+                    onChange={e => setEditForm(f => ({...f, prix_achat_fcfa:e.target.value === '' ? '' : Number(e.target.value)}))}/>
+                </label>
+              )}
+              {!editForm.est_menu && (
                 <div>
                   <label className="text-xs font-bold text-gray-400 block mb-1">Prix final (FCFA)</label>
                   <input type="number" className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-green-500"
@@ -252,7 +265,7 @@ export default function AdminSuggestions() {
               {editForm.est_menu && (
                 <div>
                   <label className="text-xs font-bold text-gray-400 block mb-1">Ingrédients du menu *</label>
-                  <IngredientEditor value={editForm.ingredients} onChange={v => setEditForm(f=>({...f, ingredients:v}))}/>
+                  <IngredientEditor showPrixAchat value={editForm.ingredients} onChange={v => setEditForm(f=>({...f, ingredients:v}))}/>
                   <div className="mt-2 bg-purple-50 border border-purple-100 rounded-xl px-3 py-2 flex items-center justify-between">
                     <span className="text-[10px] text-purple-500">Prix du menu (calculé = Σ défauts ingrédients)</span>
                     <span className="text-sm font-bold text-purple-700">

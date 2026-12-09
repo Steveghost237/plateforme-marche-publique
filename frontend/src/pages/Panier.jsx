@@ -7,6 +7,7 @@ import { usePanier, useAuth } from '../store'
 import { useT } from '../store/langStore'
 import SafeImg from '../components/common/SafeImg'
 import BoutonGPS from '../components/common/BoutonGPS'
+import { POIDS_ING } from '../utils/unites'
 
 const SECTION_ICONS = {
   menus_ingredients: '🥘', fruits: '🍊', boissons: '🥤', boulangerie: '🍞', epices: '🌶️',
@@ -31,7 +32,7 @@ export function Panier() {
   const sousTotal = selectionnes.reduce((a, l) => a + l.prixUnit * l.quantite, 0)
 
   // Poids du panier (même formule que le checkout)
-  const POIDS_ING = { g: 0.001, cl: 0.01, pcs: 0.15 }
+  // POIDS_ING importé depuis ../utils/unites
   const poidsKg = Math.round(selectionnes.reduce((a, l) => {
     if (l.ingredients?.length > 0) {
       const p = l.ingredients.reduce((x, i) => x + (parseFloat(i.quantite) || 0) * (POIDS_ING[i.unite] ?? 0.15), 0)
@@ -328,7 +329,7 @@ export function Checkout() {
   // • menu avec ingrédients → somme RÉELLE des ingrédients choisis
   //   (g → /1000, cl → ×0.01 kg, pcs → ~0.15 kg/pièce)
   // • produit simple → quantité × poids_kg du produit
-  const POIDS_ING = { g: 0.001, cl: 0.01, pcs: 0.15 }
+  // POIDS_ING importé depuis ../utils/unites
   const poidsLigne = (l) => {
     if (l.ingredients?.length > 0) {
       const poidsIngredients = l.ingredients.reduce((a, i) =>
@@ -778,6 +779,12 @@ export function Checkout() {
                   <label className="text-xs font-bold text-gray-500 mb-1.5 block">{t('payment_phone_label')}</label>
                   <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#0D2137]"
                     placeholder={t('payment_phone_placeholder')} value={sel.tel} onChange={e => setSel(s => ({...s, tel: e.target.value}))}/>
+                  {total < 200 && (
+                    <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700 leading-relaxed">
+                      ⚠️ <strong>Montant minimum Mobile Money : 200 F.</strong> Votre total est de {total.toLocaleString()} F —
+                      ajoutez des articles, ou choisissez le paiement en espèces à la livraison.
+                    </div>
+                  )}
                 </div>
               )}
               {sel.mode === 'stripe' && (

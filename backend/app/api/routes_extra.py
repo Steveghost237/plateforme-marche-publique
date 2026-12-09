@@ -288,7 +288,8 @@ def creer_suggestion(body: dict, db: Session = Depends(get_db), user=Depends(get
         prix_suggere_fcfa=body.get("prix_suggere_fcfa"),
         image_url=body.get("image_url"),
         est_menu=bool(body.get("est_menu")),
-        ingredients_json=body.get("ingredients") or None,
+        ingredients_json=[{k: v for k, v in ing.items() if k != 'prix_achat_fcfa'}
+                          for ing in (body.get("ingredients") or [])] or None,
     )
     db.add(s)
     db.commit()
@@ -314,7 +315,8 @@ def _fmt_suggestion(s: SuggestionProduit):
         "prix_suggere_fcfa": s.prix_suggere_fcfa,
         "image_url": s.image_url,
         "est_menu": bool(s.est_menu),
-        "ingredients": s.ingredients_json or [],
+        "ingredients": [{k: v for k, v in ing.items() if k != 'prix_achat_fcfa'}
+                        for ing in (s.ingredients_json or [])],
         "statut": s.statut,
         "votes": s.votes,
         "note_admin": s.note_admin,
@@ -370,7 +372,15 @@ def admin_approuver(sid: UUID, body: dict = None, db: Session = Depends(get_db),
     if ingredients is None:
         ingredients = s.ingredients_json or []
 
+    from app.api.routes import _valider_prix_achat
+    _valider_prix_achat(body, obligatoire=not est_menu)
+    if est_menu:
+        for ing in ingredients:
+            if (ing.get('nom') or '').strip():
+                _valider_prix_achat(ing, obligatoire=True, ingredient=True)
+
     prod = Produit(
+        prix_achat_fcfa=body.get('prix_achat_fcfa') if not est_menu else None,
         section_id=s.section_id,
         nom=nom_final,
         slug=slug,
@@ -402,6 +412,7 @@ def admin_approuver(sid: UUID, body: dict = None, db: Session = Depends(get_db),
                 prix_min_fcfa=ing.get("prix_min_fcfa") or 0,
                 prix_max_fcfa=ing.get("prix_max_fcfa"),
                 prix_defaut_fcfa=ing.get("prix_defaut_fcfa") or 0,
+                prix_achat_fcfa=ing['prix_achat_fcfa'],
                 ordre=ing.get("ordre", i),
                 actif=True,
             ))
@@ -482,6 +493,7 @@ def get_tous_prix(
         "produits": [{
             "id": str(p.id), "nom": p.nom, "slug": p.slug,
             "prix_base_fcfa": p.prix_base_fcfa,
+            "prix_achat_fcfa": p.prix_achat_fcfa,
             "prix_max_fcfa": p.prix_max_fcfa,
             "est_actif": p.est_actif, "est_populaire": p.est_populaire,
             "est_menu": p.est_menu,
@@ -495,8 +507,10 @@ def get_tous_prix(
 
 @admin_prix_router.put("/{produit_id}")
 def update_prix(produit_id: UUID, body: dict, db: Session = Depends(get_db), admin=Depends(get_current_staff)):
+    from app.api.routes import _valider_prix_achat
     prod = db.query(Produit).filter(Produit.id == produit_id).first()
     if not prod: raise HTTPException(404)
+    _valider_prix_achat(body, prod, obligatoire=not prod.est_menu and body != {'est_actif': False})
 
     nouveau_prix = body.get("prix_base_fcfa")
     if nouveau_prix is not None and nouveau_prix != prod.prix_base_fcfa:
@@ -513,7 +527,7 @@ def update_prix(produit_id: UUID, body: dict, db: Session = Depends(get_db), adm
         prod.prix_base_fcfa = nouveau_prix
 
     for field in ("prix_max_fcfa", "est_actif", "est_populaire", "est_nouveau", "stock_dispo",
-                  "image_url", "nom", "description"):
+                  "image_url", "nom", "description", "prix_achat_fcfa"):
         if field in body:
             setattr(prod, field, body[field])
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { Search, ArrowLeft, ArrowRight, Plus, Minus, ShoppingCart, ChevronRight, Star, X, Lightbulb, Send, ThumbsUp, Camera } from 'lucide-react'
+import { Search, ArrowLeft, ArrowRight, Plus, Minus, ShoppingCart, ChevronRight, Star, X, Lightbulb, Send, ThumbsUp, Camera, Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api, { getImageUrl, apiErr } from '../utils/api'
 import { usePanier, useAuth } from '../store'
 import IngredientEditor from '../components/common/IngredientEditor'
+import { uniteLabel } from '../utils/unites'
 import SafeImg from '../components/common/SafeImg'
 import Breadcrumb from '../components/common/Breadcrumb'
 import SEO from '../components/common/SEO'
@@ -738,10 +739,14 @@ export function ProduitDetail() {
       setProduit(r.data)
       const def = {}
       r.data.ingredients?.forEach(ing => {
-        def[ing.id] = {
-          quantite: Number(ing.quantite_defaut),
-          prix: calcPrixCurseur(ing, Number(ing.quantite_defaut))
-        }
+        const base = ing.type_saisie === 'prix'
+          ? { quantite: 0, prix: Number(ing.prix_defaut_fcfa || ing.prix_min_fcfa || 0) }
+          : {
+              quantite: Number(ing.quantite_defaut),
+              prix: calcPrixCurseur(ing, Number(ing.quantite_defaut))
+            }
+        // Les ingrédients non obligatoires peuvent être retirés de la commande
+        def[ing.id] = { ...base, inclus: true }
       })
       setConfig(def)
     }).catch(() => navigate('/catalogue/menus_ingredients'))
@@ -784,7 +789,7 @@ export function ProduitDetail() {
   const meta     = SECTION_META[sCode] || SECTION_META.menus_ingredients
   const img      = getImageUrl(produit.image_url) || meta.fallbacks[0]
   const prixBase = produit.prix_base_fcfa || 0
-  const prixIngs = Object.values(config).reduce((a, c) => a + (c.prix || 0), 0)
+  const prixIngs = Object.values(config).reduce((a, c) => a + (c.inclus === false ? 0 : (c.prix || 0)), 0)
   // Menu : le prix payé = somme des ingrédients choisis. Sans ingrédient tarifé
   // (menu pas encore configuré), on retombe sur le prix de base — jamais 0 F.
   const prixUnit = produit.est_menu && produit.ingredients?.length > 0 && prixIngs > 0 ? prixIngs : prixBase
@@ -796,12 +801,28 @@ export function ProduitDetail() {
     setConfig(c => ({ ...c, [ing.id]: { quantite: qte, prix } }))
   }
 
+  // Mode « prix » : vendu au prix comme au marché (ail de 200 F…) — le curseur
+  // ajuste directement le montant, pas de quantité associée.
+  const updatePrix = (ing, prix) => {
+    setConfig(c => ({ ...c, [ing.id]: { quantite: 0, prix } }))
+  }
+
+  // Inclure/retirer un ingrédient optionnel de la commande (les obligatoires restent)
+  const toggleInclus = (ing) => {
+    if (ing.est_obligatoire) return
+    setConfig(c => ({ ...c, [ing.id]: { ...c[ing.id], inclus: c[ing.id]?.inclus === false } }))
+  }
+
   const addToCart = () => {
+    // Uniquement les ingrédients retenus : optionnels désélectionnés et toggles « Non » exclus
     const ings = produit.est_menu
-      ? produit.ingredients.map(ing => ({
-          ingredient_id: ing.id, quantite: config[ing.id]?.quantite || Number(ing.quantite_defaut),
-          unite: ing.unite, prix_choisi: config[ing.id]?.prix || 0
-        }))
+      ? produit.ingredients
+          .filter(ing => config[ing.id]?.inclus !== false
+                     && (ing.type_saisie !== 'toggle' || (config[ing.id]?.quantite || 0) > 0))
+          .map(ing => ({
+            ingredient_id: ing.id, quantite: config[ing.id]?.quantite || Number(ing.quantite_defaut),
+            unite: ing.unite, prix_choisi: config[ing.id]?.prix || 0
+          }))
       : []
     add(produit, qty, prixUnit, ings)
     toast.success(`${produit.nom} ajouté au panier !`, { icon:'🛒' })
@@ -895,28 +916,44 @@ export function ProduitDetail() {
 
                 <div className="space-y-5">
                   {produit.ingredients.map(ing => {
+                    const modePrix = ing.type_saisie === 'prix'
+                    const desactivable = !ing.est_obligatoire && ing.type_saisie !== 'toggle'
+                    const inclus = config[ing.id]?.inclus !== false
                     const curQte  = config[ing.id]?.quantite ?? Number(ing.quantite_defaut)
                     const curPrix = config[ing.id]?.prix ?? calcPrixCurseur(ing, Number(ing.quantite_defaut))
                     const qMin = Number(ing.quantite_min || 0)
                     const qMax = Number(ing.quantite_max || 100)
-                    const progressPercent = qMax > qMin ? ((curQte - qMin) / (qMax - qMin)) * 100 : 0
+                    const pMin = Number(ing.prix_min_fcfa || 0)
+                    const pMax = Number(ing.prix_max_fcfa || Math.max(2000, (ing.prix_defaut_fcfa || 500) * 4))
+                    const progressPercent = modePrix
+                      ? (pMax > pMin ? ((curPrix - pMin) / (pMax - pMin)) * 100 : 0)
+                      : (qMax > qMin ? ((curQte - qMin) / (qMax - qMin)) * 100 : 0)
 
                     return (
-                      <div key={ing.id} className="pb-4 border-b border-gray-50 last:border-0 last:pb-0">
+                      <div key={ing.id} className={`pb-4 border-b border-gray-50 last:border-0 last:pb-0 transition-opacity ${!inclus ? 'opacity-50' : ''}`}>
                         <div className="flex justify-between items-start mb-2">
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1">
-                              <span className="text-sm font-semibold text-[#0D2137]">{ing.nom}</span>
+                            <div className="flex items-center gap-1.5">
+                              {desactivable && (
+                                <button type="button" onClick={() => toggleInclus(ing)}
+                                  title={inclus ? 'Retirer cet ingrédient de la commande' : 'Ajouter cet ingrédient'}
+                                  className={`w-[18px] h-[18px] rounded border-2 flex items-center justify-center shrink-0 transition-colors
+                                    ${inclus ? 'bg-[#0D2137] border-[#0D2137]' : 'bg-white border-gray-300 hover:border-gray-400'}`}>
+                                  {inclus && <Check size={12} className="text-white"/>}
+                                </button>
+                              )}
+                              <span className={`text-sm font-semibold ${inclus ? 'text-[#0D2137]' : 'text-gray-400 line-through'}`}>{ing.nom}</span>
                               {ing.est_obligatoire
-                                ? <span className="text-red-400 text-xs">*</span>
-                                : <span className="text-gray-300 text-xs">(opt.)</span>}
+                                ? <span className="text-red-400 text-xs" title="Ingrédient obligatoire">*</span>
+                                : !desactivable ? null : <span className="text-gray-300 text-xs">(opt.)</span>}
                             </div>
                           </div>
-                          <span className={`font-bold text-sm ml-3 shrink-0 ${curPrix > 0 ? 'text-amber-500' : 'text-green-500'}`}>
-                            {curPrix > 0 ? `+${curPrix.toLocaleString()} F` : 'Inclus'}
+                          <span className={`font-bold text-sm ml-3 shrink-0 ${!inclus ? 'text-gray-300' : curPrix > 0 ? 'text-amber-500' : 'text-green-500'}`}>
+                            {!inclus ? 'Retiré' : curPrix > 0 ? `+${curPrix.toLocaleString()} F` : 'Inclus'}
                           </span>
                         </div>
 
+                        <div className={!inclus ? 'pointer-events-none select-none' : ''}>
                         {ing.type_saisie === 'toggle' ? (
                           <div className="flex gap-2">
                             {[{l:'Oui',v:1},{l:'Non',v:0}].map(o => (
@@ -928,6 +965,44 @@ export function ProduitDetail() {
                               </button>
                             ))}
                           </div>
+                        ) : modePrix ? (
+                          <div>
+                            <style>{`
+                              input[type="range"]::-webkit-slider-thumb {
+                                -webkit-appearance: none; appearance: none;
+                                width: 18px; height: 18px; border-radius: 50%;
+                                background: #0D2137; cursor: pointer;
+                                border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                              }
+                              input[type="range"]::-moz-range-thumb {
+                                width: 18px; height: 18px; border-radius: 50%;
+                                background: #0D2137; cursor: pointer;
+                                border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                              }
+                            `}</style>
+                            <input
+                              type="range"
+                              min={pMin}
+                              max={pMax}
+                              step={50}
+                              value={curPrix}
+                              onChange={e => updatePrix(ing, Number(e.target.value))}
+                              className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                              style={{
+                                '--progress': `${progressPercent}%`,
+                                background: `linear-gradient(to right, #0D2137 0%, #0D2137 var(--progress), #e5e7eb var(--progress), #e5e7eb 100%)`,
+                                WebkitAppearance: 'none',
+                                outline: 'none'
+                              }}
+                            />
+                            <div className="flex justify-between text-xs text-gray-400 mt-2">
+                              <span className="text-gray-400">{pMin.toLocaleString()} F</span>
+                              <span className="font-bold text-[#0D2137] bg-amber-50 px-2 py-0.5 rounded">
+                                {curPrix.toLocaleString()} F
+                              </span>
+                              <span className="text-gray-400">{pMax.toLocaleString()} F</span>
+                            </div>
+                          </div>
                         ) : (
                           <div>
                             <div className="relative">
@@ -936,7 +1011,7 @@ export function ProduitDetail() {
                                 min={qMin}
                                 max={qMax}
                                 step={ing.unite === 'g' ? Math.min(50, Math.max(10, Math.round((qMax - qMin) / 10)))
-                                     : ing.unite === 'kg' ? Math.min(0.5, Math.max(0.05, (qMax - qMin) / 4))
+                                     : (ing.unite === 'kg' || ing.unite === 'L') ? Math.min(0.5, Math.max(0.05, (qMax - qMin) / 4))
                                      : (ing.unite === 'cl' || ing.unite === 'ml') ? Math.min(5, Math.max(1, Math.round((qMax - qMin) / 10)))
                                      : 1}
                                 value={curQte}
@@ -983,14 +1058,15 @@ export function ProduitDetail() {
                               `}</style>
                             </div>
                             <div className="flex justify-between text-xs text-gray-400 mt-2">
-                              <span className="text-gray-400">{qMin} {ing.unite !== 'unite' ? ing.unite : ''}</span>
+                              <span className="text-gray-400">{qMin} {uniteLabel(ing.unite, qMin)}</span>
                               <span className="font-bold text-[#0D2137] bg-amber-50 px-2 py-0.5 rounded">
-                                {curQte} {ing.unite !== 'unite' ? ing.unite : ''}
+                                {curQte} {uniteLabel(ing.unite, curQte)}
                               </span>
-                              <span className="text-gray-400">{qMax} {ing.unite !== 'unite' ? ing.unite : ''}</span>
+                              <span className="text-gray-400">{qMax} {uniteLabel(ing.unite, qMax)}</span>
                             </div>
                           </div>
                         )}
+                        </div>
                       </div>
                     )
                   })}

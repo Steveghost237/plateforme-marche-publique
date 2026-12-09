@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { TrendingUp, ShoppingBag, Package, DollarSign, BarChart3, PieChart, Calendar, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import api from '../utils/api'
 import { AdminLayout } from './Admin'
+import BeneficesPanel from '../components/common/BeneficesPanel'
 
 const STATUT_COLORS = {
   livree: '#16a34a',
@@ -57,6 +58,7 @@ export default function AdminStats() {
 
   return (
     <AdminLayout title="Statistiques">
+      <BeneficesPanel detaille/>
       {loading && <div className="text-center py-20 text-gray-400">Chargement des statistiques...</div>}
 
       {!loading && <>
