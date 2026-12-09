@@ -1653,6 +1653,40 @@ def admin_stats_revenus(db: Session = Depends(get_db), user=Depends(get_current_
         y, m = (y - 1, 12) if m == 1 else (y, m - 1)
     return result
 
+@admin_router.get("/stats/frais-courses")
+def admin_stats_frais_courses(db: Session = Depends(get_db), _=Depends(get_current_admin)):
+    """KPIs des frais de courses au marché (revenu ComeBuy distinct des
+    marges articles et des frais de livraison reversés aux livreurs)."""
+    mois_expr = ("TO_CHAR(payee_at, 'YYYY-MM')" if db.bind.dialect.name == "postgresql"
+                 else "strftime('%Y-%m', payee_at)")
+    rows = db.execute(text(f"""
+        SELECT {mois_expr} as mois,
+               COALESCE(SUM(frais_courses_fcfa),0) as total,
+               SUM(CASE WHEN COALESCE(frais_courses_fcfa,0) > 0 THEN 1 ELSE 0 END) as nb_facturees,
+               SUM(CASE WHEN COALESCE(frais_courses_fcfa,0) = 0 THEN 1 ELSE 0 END) as nb_gratuites
+        FROM commandes WHERE statut NOT IN ('annulee','brouillon')
+          AND payee_at IS NOT NULL
+        GROUP BY {mois_expr}
+        ORDER BY mois DESC LIMIT 12
+    """)).mappings().all()
+    data = {r["mois"]: r for r in rows}
+    serie, (y, m) = [], (datetime.utcnow().year, datetime.utcnow().month)
+    for _ in range(6):
+        r = data.get(f"{y:04d}-{m:02d}")
+        serie.append({"mois": f"{y:04d}-{m:02d}",
+                      "total": r["total"] if r else 0,
+                      "nb_facturees": r["nb_facturees"] if r else 0,
+                      "nb_gratuites": r["nb_gratuites"] if r else 0})
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    mois_courant = f"{datetime.utcnow().year:04d}-{datetime.utcnow().month:02d}"
+    return {
+        "total":         sum(r["total"] for r in rows),
+        "mois_courant":  data.get(mois_courant, {}).get("total", 0),
+        "nb_facturees":  sum(r["nb_facturees"] for r in rows),
+        "nb_gratuites":  sum(r["nb_gratuites"] for r in rows),
+        "serie":         serie,
+    }
+
 @admin_router.get("/monitoring")
 def admin_monitoring(db: Session = Depends(get_db), user=Depends(get_current_staff)):
     """Dashboard de monitoring : stats globales, utilisateurs par plateforme, activité récente"""

@@ -3,6 +3,7 @@ import { TrendingUp, ShoppingBag, Package, DollarSign, BarChart3, PieChart, Cale
 import api from '../utils/api'
 import { AdminLayout } from './Admin'
 import BeneficesPanel from '../components/common/BeneficesPanel'
+import FraisCoursesPanel from '../components/common/FraisCoursesPanel'
 
 const STATUT_COLORS = {
   livree: '#16a34a',
@@ -59,6 +60,7 @@ export default function AdminStats() {
   return (
     <AdminLayout title="Statistiques">
       <BeneficesPanel detaille/>
+      <FraisCoursesPanel/>
       {loading && <div className="text-center py-20 text-gray-400">Chargement des statistiques...</div>}
 
       {!loading && <>
