@@ -10,7 +10,7 @@ const CIBLES = [
     desc: 'Toutes les commandes avec leurs lignes, ingrédients, paiements et évaluations. Remet le compteur à MKT-00001, libère les livreurs occupés et remet leurs compteurs de gains à zéro (leurs comptes sont conservés).',
     dependDe: null },
   { key: 'clients', icon: <Users size={20}/>, titre: 'Comptes clients',
-    desc: 'Tous les comptes de rôle client : adresses, paniers, fidélité, favoris, suggestions et notifications associées.',
+    desc: 'Tous les comptes de rôle client : adresses, paniers, fidélité, favoris et notifications. Leurs suggestions non approuvées partent avec eux ; les approuvées sont conservées (réattribuées à l\'admin).',
     dependDe: 'commandes' },
 ]
 

@@ -2178,7 +2178,7 @@ def _purge_commandes(db) -> int:
     return n
 
 
-def _purge_clients(db) -> int:
+def _purge_clients(db, admin_id) -> int:
     if db.query(Commande).count():
         raise HTTPException(409, "Purgez d'abord les commandes — des clients y sont encore référencés")
     ids = [r[0] for r in db.query(Utilisateur.id).filter(Utilisateur.role == "client").all()]
@@ -2192,6 +2192,12 @@ def _purge_clients(db) -> int:
     if liste_ids:
         db.query(ListeFavoriteLigne).filter(ListeFavoriteLigne.liste_id.in_(liste_ids)).delete(synchronize_session=False)
         db.query(ListeFavorite).filter(ListeFavorite.id.in_(liste_ids)).delete(synchronize_session=False)
+    # Les suggestions approuvées sont réattribuées à l'admin qui purge
+    # (client_id est obligatoire) : le produit créé reste lié. Seules les
+    # en_attente/rejetee sont supprimées avec leur auteur.
+    db.query(SuggestionProduit).filter(SuggestionProduit.client_id.in_(ids),
+                                       SuggestionProduit.statut == "approuvee")\
+        .update({SuggestionProduit.client_id: admin_id}, synchronize_session=False)
     sugg_ids = [r[0] for r in db.query(SuggestionProduit.id).filter(SuggestionProduit.client_id.in_(ids)).all()]
     if sugg_ids:
         db.query(VoteSuggestion).filter(VoteSuggestion.suggestion_id.in_(sugg_ids)).delete(synchronize_session=False)
@@ -2226,6 +2232,6 @@ def maintenance_purge(cible: str, db: Session = Depends(get_db), user=Depends(ge
     if cible in ("commandes", "tout"):
         supprimes["commandes"] = _purge_commandes(db)
     if cible in ("clients", "tout"):
-        supprimes["clients"] = _purge_clients(db)
+        supprimes["clients"] = _purge_clients(db, user.id)
     db.commit()
     return {"ok": True, "supprimes": supprimes}
