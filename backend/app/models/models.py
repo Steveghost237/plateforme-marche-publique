@@ -500,3 +500,19 @@ class HistoriquePrix(Base):
     raison       = Column(String(200))
     created_at   = Column(DateTime(timezone=True), default=datetime.utcnow)
     produit      = relationship("Produit")
+
+# ── CORBEILLE (archives des purges Maintenance) ────────────────
+class ArchivePurge(Base):
+    """Snapshot JSON d'une entité supprimée via Maintenance.
+    Chaque purge ou import forme un lot_id — restaurable unitairement
+    ou par lot, jusqu'à suppression définitive manuelle."""
+    __tablename__ = "archives_purge"
+    id           = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lot_id       = Column(UUID(as_uuid=True), index=True, nullable=False)
+    type         = Column(String(20), nullable=False)      # 'commande' | 'client'
+    reference    = Column(String(150))                     # n° commande / tél. client (recherche)
+    resume       = Column(JSONB)                           # résumé affiché dans la corbeille
+    donnees      = Column(JSONB, nullable=False)           # graphe complet de l'entité
+    restauree_at = Column(DateTime(timezone=True))         # remplie après restauration
+    cree_par_id  = Column(UUID(as_uuid=True), ForeignKey("utilisateurs.id"), nullable=True)
+    created_at   = Column(DateTime(timezone=True), default=datetime.utcnow)

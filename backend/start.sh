@@ -70,6 +70,7 @@ python migrate_frais_courses.py
 echo "[2f/3] Verification zones de livraison..."
 python seed_zones_livraison.py
 python migrate_delais_zones.py
+python migrate_corbeille.py
 
 # 2g. Alignement des images produits sur l'état audité (idempotent,
 #     n'écrase jamais un upload admin /uploads/)

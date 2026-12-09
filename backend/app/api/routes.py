@@ -1,6 +1,8 @@
-from datetime import datetime, timedelta
-import os, uuid as _uuid
+from datetime import datetime, timedelta, date
+import os, uuid as _uuid, json
+from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, text, or_, cast, Date
 from typing import Optional, List
@@ -19,6 +21,7 @@ from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, Produit
     AdresseOut, CommandeCreateIn, CommandeOut, EvaluationIn, SondageIn, PaiementOut, FideliteOut, FideliteTxOut,
     NotifOut, DashboardOut, UtilisateurOut, IngredientOut, IngredientStaffOut, PrixAchatIn)
 from app.services.marges import cout_proportionnel, bilan_commande, statistiques_benefices
+from app.services.corbeille import restaurer_archive, exporter_entrees, importer_entrees, EXPORT_VERSION
 
 
 def _valider_prix_achat(body, reference=None, obligatoire=False, ingredient=False):
@@ -2202,7 +2205,16 @@ def delete_admin(user_id: UUID, db: Session = Depends(get_db), user=Depends(get_
 # Périmètre volontairement limité : comptes CLIENTS + leurs commandes
 # (et les données statistiques qui en découlent). Livreurs, agents,
 # admins, catalogue et configuration sont préservés.
-def _purge_commandes(db) -> int:
+def _purge_commandes(db, admin_id, lot_id) -> int:
+    from app.services.corbeille import archiver_commande
+    # Archivage AVANT toute suppression : chaque commande part en corbeille
+    # avec son graphe complet (lignes, ingrédients, paiements, évaluations).
+    commandes = db.query(Commande).options(
+        selectinload(Commande.lignes).selectinload(CommandeLigne.ingredients_cmd),
+        selectinload(Commande.adresse)).all()
+    for c in commandes:
+        archiver_commande(db, c, lot_id, admin_id)
+    db.flush()
     db.query(Temoignage).filter(Temoignage.evaluation_id.isnot(None))\
         .update({Temoignage.evaluation_id: None}, synchronize_session=False)
     db.query(Evaluation).delete(synchronize_session=False)
@@ -2238,11 +2250,16 @@ def _clients_purgeables(db):
             if _telephone_digits(u.telephone) not in CLIENTS_PROTEGES]
 
 
-def _purge_clients(db, admin_id) -> int:
+def _purge_clients(db, admin_id, lot_id) -> int:
     if db.query(Commande).count():
         raise HTTPException(409, "Purgez d'abord les commandes — des clients y sont encore référencés")
-    ids = [u.id for u in _clients_purgeables(db)]
-    if not ids: return 0
+    clients = _clients_purgeables(db)
+    if not clients: return 0
+    from app.services.corbeille import archiver_client
+    for u in clients:
+        archiver_client(db, u, lot_id, admin_id)
+    db.flush()
+    ids = [u.id for u in clients]
     compte_ids = [r[0] for r in db.query(FideliteCompte.id).filter(FideliteCompte.utilisateur_id.in_(ids)).all()]
     if compte_ids:
         db.query(FideliteAvantage).filter(FideliteAvantage.compte_id.in_(compte_ids)).delete(synchronize_session=False)
@@ -2290,10 +2307,136 @@ def maintenance_purge(cible: str, db: Session = Depends(get_db), user=Depends(ge
     cibles = ("commandes", "clients", "tout")
     if cible not in cibles:
         raise HTTPException(400, f"Cible inconnue — attendu : {', '.join(cibles)}")
+    lot_id = uuid4()
     supprimes = {}
     if cible in ("commandes", "tout"):
-        supprimes["commandes"] = _purge_commandes(db)
+        supprimes["commandes"] = _purge_commandes(db, user.id, lot_id)
     if cible in ("clients", "tout"):
-        supprimes["clients"] = _purge_clients(db, user.id)
+        supprimes["clients"] = _purge_clients(db, user.id, lot_id)
     db.commit()
-    return {"ok": True, "supprimes": supprimes}
+    return {"ok": True, "supprimes": supprimes, "lot_id": str(lot_id)}
+
+
+# ── CORBEILLE : historique des purges, recherche, restauration ──
+# Les entités purgées sont archivées en JSON (graphe complet) avant
+# suppression physique. Restauration unitaire ou par lot ; la
+# suppression des archives elle-même reste manuelle.
+
+@admin_router.get("/corbeille")
+def corbeille_liste(q: str = "", type: str = "", db: Session = Depends(get_db),
+                    _=Depends(get_current_admin)):
+    from app.models.models import ArchivePurge
+    query = db.query(ArchivePurge)
+    if type in ("commande", "client"):
+        query = query.filter(ArchivePurge.type == type)
+    if q:
+        query = query.filter(ArchivePurge.reference.ilike(f"%{q}%"))
+    entrees = query.order_by(ArchivePurge.created_at.desc()).limit(500).all()
+    return {
+        "entrees": [{
+            "id": str(a.id), "lot_id": str(a.lot_id), "type": a.type,
+            "reference": a.reference, "resume": a.resume or {},
+            "restauree": a.restauree_at is not None,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        } for a in entrees],
+        "lots": sorted({str(a.lot_id) for a in entrees}),
+    }
+
+
+def _restaurer_lot(db, archives):
+    """Clients d'abord puis commandes (dépendance FK client_id)."""
+    restaurees, erreurs = [], []
+    for a in sorted(archives, key=lambda x: 0 if x.type == "client" else 1):
+        try:
+            restaurer_archive(db, a)
+            restaurees.append(a.reference)
+        except HTTPException as e:
+            erreurs.append({"reference": a.reference, "detail": e.detail})
+    return restaurees, erreurs
+
+
+@admin_router.post("/corbeille/{archive_id}/restaurer")
+def corbeille_restaurer(archive_id: str, db: Session = Depends(get_db),
+                        _=Depends(get_current_admin)):
+    from app.models.models import ArchivePurge
+    a = db.query(ArchivePurge).filter(ArchivePurge.id == archive_id).first()
+    if not a: raise HTTPException(404, "Archive introuvable")
+    return restaurer_archive(db, a)
+
+
+@admin_router.post("/corbeille/lot/{lot_id}/restaurer")
+def corbeille_restaurer_lot(lot_id: str, db: Session = Depends(get_db),
+                            _=Depends(get_current_admin)):
+    from app.models.models import ArchivePurge
+    archives = db.query(ArchivePurge).filter(ArchivePurge.lot_id == lot_id).all()
+    if not archives: raise HTTPException(404, "Lot introuvable")
+    restaurees, erreurs = _restaurer_lot(db, archives)
+    return {"ok": not erreurs, "restaurees": restaurees, "erreurs": erreurs}
+
+
+@admin_router.delete("/corbeille/{archive_id}")
+def corbeille_supprimer(archive_id: str, db: Session = Depends(get_db),
+                        _=Depends(get_current_admin)):
+    from app.models.models import ArchivePurge
+    a = db.query(ArchivePurge).filter(ArchivePurge.id == archive_id).first()
+    if not a: raise HTTPException(404, "Archive introuvable")
+    db.delete(a); db.commit()
+    return {"ok": True}
+
+
+@admin_router.delete("/corbeille")
+def corbeille_vider(type: str = "", db: Session = Depends(get_db),
+                    _=Depends(get_current_admin)):
+    from app.models.models import ArchivePurge
+    query = db.query(ArchivePurge)
+    if type in ("commande", "client"):
+        query = query.filter(ArchivePurge.type == type)
+    n = query.delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "supprimees": n}
+
+
+@admin_router.get("/corbeille/export")
+def corbeille_export(db: Session = Depends(get_db), _=Depends(get_current_admin)):
+    """Export JSON de la corbeille (réimportable via /corbeille/import)."""
+    from app.models.models import ArchivePurge
+    archives = db.query(ArchivePurge).order_by(ArchivePurge.created_at).all()
+    payload = {"version": EXPORT_VERSION, "exporte_le": datetime.utcnow().isoformat(),
+               "source": "corbeille", "nb_entrees": len(archives),
+               "entrees": [{"type": a.type, "reference": a.reference,
+                            "resume": a.resume or {}, "donnees": a.donnees}
+                           for a in archives]}
+    return JSONResponse(
+        payload,
+        headers={"Content-Disposition":
+                 f'attachment; filename="comebuy-corbeille-{date.today().isoformat()}.json"'})
+
+
+@admin_router.get("/export")
+def export_donnees(db: Session = Depends(get_db), _=Depends(get_current_admin)):
+    """Sauvegarde JSON complète des données purgeables vivantes
+    (commandes + clients) — réimportable via /corbeille/import."""
+    payload = exporter_entrees(db)
+    payload["source"] = "production"
+    return JSONResponse(
+        payload,
+        headers={"Content-Disposition":
+                 f'attachment; filename="comebuy-backup-{date.today().isoformat()}.json"'})
+
+
+@admin_router.post("/corbeille/import")
+async def corbeille_import(fichier: UploadFile = File(...),
+                           db: Session = Depends(get_db),
+                           user=Depends(get_current_admin)):
+    """Importe un export JSON (production ou corbeille) : les entrees
+    arrivent dans la corbeille comme nouveau lot, restaurables ensuite."""
+    try:
+        payload = json.loads((await fichier.read()).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(400, "Fichier JSON illisible")
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "Fichier invalide")
+    n = importer_entrees(db, payload, user.id)
+    if not n:
+        raise HTTPException(400, "Aucune entrée valide dans le fichier")
+    return {"ok": True, "importees": n}
