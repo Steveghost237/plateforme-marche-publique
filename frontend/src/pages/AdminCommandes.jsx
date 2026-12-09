@@ -430,7 +430,7 @@ export default function AdminCommandes() {
                 ['Préparée par', detailFull?.preparee_par_nom],
                 ['Note client', detailFull?.note_client],
                 ['Créée le', modal.commande.created_at ? new Date(modal.commande.created_at).toLocaleString('fr-FR') : '—'],
-              ].map(([k, v]) => (
+              ].filter(Boolean).map(([k, v]) => (
                 <div key={k} className="flex justify-between items-center">
                   <span className="text-gray-400 text-sm">{k}</span>
                   <span className="font-medium text-navy text-sm text-right">{v || '—'}</span>
