@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /livreur
+Disallow: /commande
+Disallow: /commandes
+Disallow: /profil
+Disallow: /fidelite
+Disallow: /notifications
+Disallow: /adresses
+Disallow: /suivi/
+Disallow: /sondage/
+Disallow: /mot-de-passe-oublie
+
+Sitemap: https://comebuy.shop/sitemap.xml
