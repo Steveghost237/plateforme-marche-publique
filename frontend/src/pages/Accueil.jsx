@@ -134,6 +134,7 @@ export default function Accueil() {
 
   return (
     <div className="overflow-x-hidden bg-[#F5EFE6]">
+      <h1 className="sr-only">ComeBuy (Marché·CM) — marché camerounais en ligne, courses achetées au marché et livrées à domicile à Yaoundé et Douala</h1>
 
       {/* ═══ HERO SLIDER ════════════════════════════════════ */}
       <section className="relative" style={{ height: 'min(92vh, 900px)', minHeight: '600px' }}>

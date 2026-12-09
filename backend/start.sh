@@ -8,6 +8,13 @@ python migrate_prix_achat.py
 echo "[1/3] Initialisation tables et comptes..."
 python scripts/seed/create_tables_and_seed.py
 
+# 1b. Migrations de schéma sur tables EXISTANTES — doit passer AVANT toute
+#     requête ORM (create_all crée les tables manquantes, pas les colonnes)
+echo "[1b/3] Migrations de schema (colonnes)..."
+python migrate_frais_courses.py
+python migrate_delais_zones.py
+python migrate_corbeille.py
+
 # 2. Seeder le catalogue uniquement si la table produits est vide
 echo "[2/3] Verification catalogue produits..."
 PRODUCT_COUNT=$(python -c "
@@ -64,13 +71,10 @@ python migrate_otp_cooldown.py
 echo "[2e-bis/3] Regularisation gains livreur..."
 python migrate_gains_livreur_avantages.py --apply
 python migrate_a_encaisser.py
-python migrate_frais_courses.py
 
 # 2f. Zones de livraison par défaut (idempotent — n'insère que les zones absentes)
 echo "[2f/3] Verification zones de livraison..."
 python seed_zones_livraison.py
-python migrate_delais_zones.py
-python migrate_corbeille.py
 python migrate_marches.py
 
 # 2g. Alignement des images produits sur l'état audité (idempotent,
