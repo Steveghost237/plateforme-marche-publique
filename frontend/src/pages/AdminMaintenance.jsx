@@ -119,7 +119,7 @@ export default function AdminMaintenance() {
           </button>
         </div>
       </div>
-      <ConfirmDialog/>
+      {ConfirmDialog}
     </AdminLayout>
   )
 }
