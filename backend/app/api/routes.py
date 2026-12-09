@@ -2154,7 +2154,9 @@ def delete_admin(user_id: UUID, db: Session = Depends(get_db), user=Depends(get_
 
 # ── MAINTENANCE / PURGE DES DONNÉES DE TEST (admin uniquement) ─
 # Réservé à get_current_admin : suppression DÉFINITIVE, irréversible.
-# Les agents n'y ont pas accès.
+# Périmètre volontairement limité : comptes CLIENTS + leurs commandes
+# (et les données statistiques qui en découlent). Livreurs, agents,
+# admins, catalogue et configuration sont préservés.
 def _purge_commandes(db) -> int:
     db.query(Temoignage).filter(Temoignage.evaluation_id.isnot(None))\
         .update({Temoignage.evaluation_id: None}, synchronize_session=False)
@@ -2167,6 +2169,10 @@ def _purge_commandes(db) -> int:
     db.query(FideliteAvantage).filter(FideliteAvantage.commande_id.isnot(None))\
         .update({FideliteAvantage.commande_id: None}, synchronize_session=False)
     n = db.query(Commande).delete(synchronize_session=False)
+    # Les comptes livreurs sont conservés, mais leurs compteurs de courses
+    # de test sont remis à zéro pour des statistiques cohérentes.
+    db.query(Livreur).update({"total_livraisons": 0, "total_gains_fcfa": 0,
+                              "note_moyenne": 0}, synchronize_session=False)
     db.query(Livreur).filter(Livreur.statut == "occupe")\
         .update({"statut": "disponible"}, synchronize_session=False)
     return n
@@ -2197,43 +2203,23 @@ def _purge_clients(db) -> int:
     return db.query(Utilisateur).filter(Utilisateur.id.in_(ids)).delete(synchronize_session=False)
 
 
-def _purge_livreurs(db) -> int:
-    if db.query(Commande).count():
-        raise HTTPException(409, "Purgez d'abord les commandes — des livreurs y sont encore référencés")
-    ids = [r[0] for r in db.query(Livreur.utilisateur_id).all()]
-    db.query(Livreur).delete(synchronize_session=False)
-    if not ids: return 0
-    db.query(PanierItem).filter(PanierItem.utilisateur_id.in_(ids)).delete(synchronize_session=False)
-    db.query(Adresse).filter(Adresse.utilisateur_id.in_(ids)).delete(synchronize_session=False)
-    db.query(Notification).filter(Notification.destinataire_id.in_(ids)).delete(synchronize_session=False)
-    return db.query(Utilisateur).filter(Utilisateur.id.in_(ids)).delete(synchronize_session=False)
-
-
-def _purge_suggestions(db) -> int:
-    db.query(VoteSuggestion).delete(synchronize_session=False)
-    return db.query(SuggestionProduit).delete(synchronize_session=False)
-
-
 @admin_router.get("/maintenance/apercu")
 def maintenance_apercu(db: Session = Depends(get_db), _=Depends(get_current_admin)):
     """Compteurs avant purge : l'UI montre ce qui sera supprimé."""
     return {
-        "commandes":     db.query(Commande).count(),
-        "paiements":     db.query(Paiement).count(),
-        "evaluations":   db.query(Evaluation).count(),
-        "clients":       db.query(Utilisateur).filter(Utilisateur.role == "client").count(),
-        "livreurs":      db.query(Livreur).count(),
-        "suggestions":   db.query(SuggestionProduit).count(),
-        "notifications": db.query(Notification).count(),
-        "temoignages":   db.query(Temoignage).count(),
+        "commandes":   db.query(Commande).count(),
+        "paiements":   db.query(Paiement).count(),
+        "evaluations": db.query(Evaluation).count(),
+        "clients":     db.query(Utilisateur).filter(Utilisateur.role == "client").count(),
     }
 
 
 @admin_router.post("/maintenance/purge/{cible}")
 def maintenance_purge(cible: str, db: Session = Depends(get_db), user=Depends(get_current_admin)):
-    """Suppression définitive par cible. 'tout' enchaîne dans l'ordre FK-safe.
-    La config (produits, ingrédients, points d'achat, zones, paramètres) est préservée."""
-    cibles = ("commandes", "clients", "livreurs", "suggestions", "notifications", "temoignages", "tout")
+    """Suppression définitive par cible. 'tout' = commandes puis clients.
+    Seuls les comptes CLIENTS et leurs données sont supprimés ; livreurs,
+    agents, admins, catalogue, témoignages et configuration sont préservés."""
+    cibles = ("commandes", "clients", "tout")
     if cible not in cibles:
         raise HTTPException(400, f"Cible inconnue — attendu : {', '.join(cibles)}")
     supprimes = {}
@@ -2241,13 +2227,5 @@ def maintenance_purge(cible: str, db: Session = Depends(get_db), user=Depends(ge
         supprimes["commandes"] = _purge_commandes(db)
     if cible in ("clients", "tout"):
         supprimes["clients"] = _purge_clients(db)
-    if cible in ("livreurs", "tout"):
-        supprimes["livreurs"] = _purge_livreurs(db)
-    if cible in ("suggestions", "tout"):
-        supprimes["suggestions"] = _purge_suggestions(db)
-    if cible in ("notifications", "tout"):
-        supprimes["notifications"] = db.query(Notification).delete(synchronize_session=False)
-    if cible in ("temoignages", "tout"):
-        supprimes["temoignages"] = db.query(Temoignage).delete(synchronize_session=False)
     db.commit()
     return {"ok": True, "supprimes": supprimes}

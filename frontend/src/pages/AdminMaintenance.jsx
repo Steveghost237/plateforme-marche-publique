@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Trash2, RefreshCw, Package, Users, Bike, Lightbulb, Bell, MessageSquareQuote, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Trash2, RefreshCw, Package, Users, ShieldAlert } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../utils/api'
 import { AdminLayout } from './Admin'
@@ -7,23 +7,11 @@ import { useConfirm } from '../components/common/useConfirm'
 
 const CIBLES = [
   { key: 'commandes', icon: <Package size={20}/>, titre: 'Commandes',
-    desc: 'Toutes les commandes avec leurs lignes, ingrédients, paiements et évaluations. Remet le compteur à MKT-00001 et libère les livreurs occupés.',
+    desc: 'Toutes les commandes avec leurs lignes, ingrédients, paiements et évaluations. Remet le compteur à MKT-00001, libère les livreurs occupés et remet leurs compteurs de gains à zéro (leurs comptes sont conservés).',
     dependDe: null },
   { key: 'clients', icon: <Users size={20}/>, titre: 'Comptes clients',
-    desc: 'Tous les comptes de rôle client : adresses, paniers, fidélité, favoris et suggestions associées.',
+    desc: 'Tous les comptes de rôle client : adresses, paniers, fidélité, favoris, suggestions et notifications associées.',
     dependDe: 'commandes' },
-  { key: 'livreurs', icon: <Bike size={20}/>, titre: 'Livreurs',
-    desc: 'Tous les profils livreurs et leurs comptes utilisateurs. Les statistiques de gains repartent à zéro.',
-    dependDe: 'commandes' },
-  { key: 'suggestions', icon: <Lightbulb size={20}/>, titre: 'Suggestions',
-    desc: 'Toutes les suggestions de produits et les votes associés.',
-    dependDe: null },
-  { key: 'notifications', icon: <Bell size={20}/>, titre: 'Notifications',
-    desc: 'Toutes les notifications de tous les comptes.',
-    dependDe: null },
-  { key: 'temoignages', icon: <MessageSquareQuote size={20}/>, titre: 'Témoignages',
-    desc: 'Tous les témoignages affichés sur le site — à purger uniquement s\'ils sont fictifs.',
-    dependDe: null },
 ]
 
 export default function AdminMaintenance() {
@@ -63,7 +51,7 @@ export default function AdminMaintenance() {
   const toutPurger = async () => {
     const ok = await confirm({
       titre: 'TOUT PURGER ?',
-      message: 'Toutes les commandes, comptes clients, livreurs, suggestions, notifications et témoignages seront supprimés DÉFINITIVEMENT. Le catalogue et la configuration sont conservés. Vos comptes admin/agent sont préservés.',
+      message: 'Toutes les commandes et tous les comptes clients seront supprimés DÉFINITIVEMENT. Les livreurs, agents, administrateurs, le catalogue, les témoignages et la configuration sont conservés.',
       confirmLabel: 'Je comprends — tout supprimer',
       danger: true,
     })
@@ -77,7 +65,7 @@ export default function AdminMaintenance() {
           <div className="p-2.5 rounded-xl bg-red-50 text-red-600"><ShieldAlert size={22}/></div>
           <div>
             <h1 className="text-xl font-bold text-navy">Maintenance — Zone dangereuse</h1>
-            <p className="text-sm text-gray-500">Suppression définitive des données. Réservé aux administrateurs.</p>
+            <p className="text-sm text-gray-500">Suppression définitive des données clients de test. Réservé aux administrateurs.</p>
           </div>
           <button onClick={charger} className="ml-auto p-2 rounded-lg hover:bg-gray-100 text-gray-400" title="Actualiser">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>
@@ -88,8 +76,8 @@ export default function AdminMaintenance() {
           <p className="font-bold flex items-center gap-2"><AlertTriangle size={16}/> Avant de purger en production</p>
           <ul className="list-disc pl-6 mt-1 space-y-0.5">
             <li>Fais un snapshot/backup de la base (Neon → Branches) — aucun retour en arrière possible.</li>
-            <li>Le catalogue (produits, ingrédients), les points d'achat, zones, paramètres et les comptes admin/agent sont <strong>conservés</strong>.</li>
-            <li>« Clients » et « Livreurs » exigent que les commandes soient purgées d'abord.</li>
+            <li><strong>Conservés :</strong> livreurs, agents, administrateurs, catalogue (produits, ingrédients), points d'achat, zones, témoignages et paramètres.</li>
+            <li>« Comptes clients » exige que les commandes soient purgées d'abord.</li>
           </ul>
         </div>
 
@@ -122,7 +110,7 @@ export default function AdminMaintenance() {
 
         <div className="mt-8 rounded-2xl border-2 border-red-200 bg-red-50/50 p-5">
           <p className="font-bold text-red-700 flex items-center gap-2"><AlertTriangle size={18}/> Purge complète avant lancement</p>
-          <p className="text-sm text-red-600/80 mt-1">Enchaîne toutes les purges dans le bon ordre : commandes → clients → livreurs → suggestions → notifications → témoignages.</p>
+          <p className="text-sm text-red-600/80 mt-1">Supprime toutes les commandes puis tous les comptes clients, dans le bon ordre.</p>
           <button
             onClick={toutPurger}
             disabled={loading || !!enCours}
