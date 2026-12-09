@@ -218,6 +218,50 @@ def exporter_entrees(db: Session) -> dict:
             "nb_entrees": len(entrees), "entrees": entrees}
 
 
+# ── Sauvegarde COMPLÈTE de la base ─────────────────────────────
+
+def exporter_tout(db: Session) -> dict:
+    """Dump JSON de toutes les tables dans l'ordre des dépendances FK
+    (metadata.sorted_tables) — réimportable en mode fusion."""
+    from app.core.database import Base
+    par_table = {}
+    for mapper in Base.registry.mappers:
+        model = mapper.class_
+        par_table[model.__table__.name] = [_row(r) for r in db.query(model).all()]
+    ordonnees = {}
+    for t in Base.metadata.sorted_tables:
+        if t.name in par_table:
+            ordonnees[t.name] = par_table.pop(t.name)
+    ordonnees.update(par_table)  # tables sans mapper, par précaution
+    return {"version": EXPORT_VERSION, "exporte_le": datetime.utcnow().isoformat(),
+            "source": "sauvegarde_complete", "nb_tables": len(ordonnees),
+            "tables": ordonnees}
+
+
+def importer_complet(db: Session, payload: dict) -> tuple:
+    """Restaure une sauvegarde complète en mode FUSION : insère les lignes
+    manquantes (par id) dans l'ordre du fichier — aucune donnée existante
+    n'est écrasée ni supprimée. Retourne (insérées, ignorées)."""
+    from app.core.database import Base
+    tables = payload.get("tables")
+    if not isinstance(tables, dict):
+        raise HTTPException(400, "Fichier invalide — clé 'tables' manquante")
+    modeles = {m.class_.__table__.name: m.class_ for m in Base.registry.mappers}
+    inseres, ignores = 0, 0
+    for nom, lignes in tables.items():
+        model = modeles.get(nom)
+        if not model or not isinstance(lignes, list):
+            continue
+        for data in lignes:
+            if isinstance(data, dict) and _ins_si_absent(db, model, data):
+                inseres += 1
+            else:
+                ignores += 1
+        db.flush()  # l'ordre du fichier respecte les FK
+    db.commit()
+    return inseres, ignores
+
+
 def importer_entrees(db: Session, payload: dict, admin_id) -> int:
     """Importe un export JSON dans la corbeille (nouveau lot).
     Les données ne repartent pas en production : elles arrivent en

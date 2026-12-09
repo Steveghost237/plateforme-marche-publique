@@ -160,10 +160,13 @@ export default function AdminMaintenance() {
 
   // ── Export / Import ──────────────────────────────────────────
   const exporter = async (source) => {
+    const urls = {
+      'backup-complet': '/admin/export/complet',
+      'corbeille': '/admin/corbeille/export',
+      'production': '/admin/export',
+    }
     try {
-      await telechargerJson(
-        source === 'corbeille' ? '/admin/corbeille/export' : '/admin/export',
-        `comebuy-${source}-${new Date().toISOString().slice(0, 10)}.json`)
+      await telechargerJson(urls[source], `comebuy-${source}-${new Date().toISOString().slice(0, 10)}.json`)
       toast.success('Export téléchargé')
     } catch { toast.error('Erreur lors de l\'export') }
   }
@@ -174,7 +177,7 @@ export default function AdminMaintenance() {
     if (!f) return
     const ok = await confirm({
       titre: `Importer « ${f.name} » ?`,
-      message: 'Les données du fichier arriveront dans la corbeille comme nouveau lot, restaurables ensuite.',
+      message: 'Sauvegarde complète : les lignes manquantes seront insérées (fusion — rien d\'existant n\'est écrasé). Export corbeille : les entrées arriveront dans la corbeille comme nouveau lot.',
       confirmLabel: 'Importer',
     })
     if (!ok) return
@@ -182,8 +185,10 @@ export default function AdminMaintenance() {
     fd.append('fichier', f)
     try {
       const r = await api.post('/admin/corbeille/import', fd)
-      toast.success(`${r.data.importees} entrée(s) importée(s) en corbeille`)
-      chargerCorbeille()
+      toast.success(r.data.mode === 'fusion'
+        ? `Fusion : ${r.data.inseres} insérée(s), ${r.data.ignores} déjà présente(s)`
+        : `${r.data.importees} entrée(s) importée(s) en corbeille`)
+      charger(); chargerCorbeille()
     } catch (err) {
       toast.error(err?.response?.data?.detail || 'Fichier invalide')
     }
@@ -212,11 +217,15 @@ export default function AdminMaintenance() {
         {/* ── Sauvegarde ─────────────────────────────── */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-6">
           <p className="font-bold text-navy flex items-center gap-2 mb-1"><Archive size={17}/> Sauvegarde des données</p>
-          <p className="text-xs text-gray-500 mb-3">Exporte les données (commandes + comptes clients) en JSON réimportable, ou importe une sauvegarde dans la corbeille.</p>
+          <p className="text-xs text-gray-500 mb-3">Exporte en JSON réimportable, ou importe une sauvegarde. La sauvegarde complète couvre toutes les tables (anti-sinistre) — le fichier contient les données sensibles, à conserver en lieu sûr.</p>
           <div className="flex flex-wrap gap-2">
+            <button onClick={() => exporter('backup-complet')}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-navy text-white hover:bg-navy/90 transition-colors">
+              <Download size={13}/> Exporter TOUTES les données
+            </button>
             <button onClick={() => exporter('production')}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors">
-              <Download size={13}/> Exporter les données
+              <Download size={13}/> Export commandes + clients
             </button>
             <button onClick={() => exporter('corbeille')}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors">

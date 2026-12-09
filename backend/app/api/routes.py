@@ -21,7 +21,8 @@ from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, Produit
     AdresseOut, CommandeCreateIn, CommandeOut, EvaluationIn, SondageIn, PaiementOut, FideliteOut, FideliteTxOut,
     NotifOut, DashboardOut, UtilisateurOut, IngredientOut, IngredientStaffOut, PrixAchatIn)
 from app.services.marges import cout_proportionnel, bilan_commande, statistiques_benefices
-from app.services.corbeille import restaurer_archive, exporter_entrees, importer_entrees, EXPORT_VERSION
+from app.services.corbeille import (restaurer_archive, exporter_entrees, importer_entrees,
+                                    exporter_tout, importer_complet, EXPORT_VERSION)
 
 
 def _valider_prix_achat(body, reference=None, obligatoire=False, ingredient=False):
@@ -2424,19 +2425,36 @@ def export_donnees(db: Session = Depends(get_db), _=Depends(get_current_admin)):
                  f'attachment; filename="comebuy-backup-{date.today().isoformat()}.json"'})
 
 
+@admin_router.get("/export/complet")
+def export_complet(db: Session = Depends(get_db), _=Depends(get_current_admin)):
+    """Sauvegarde JSON de TOUTES les tables (ordre des dépendances FK) —
+    anti-sinistre. Réimportable via /corbeille/import en mode fusion."""
+    payload = exporter_tout(db)
+    return JSONResponse(
+        payload,
+        headers={"Content-Disposition":
+                 f'attachment; filename="comebuy-backup-complet-{date.today().isoformat()}.json"'})
+
+
 @admin_router.post("/corbeille/import")
 async def corbeille_import(fichier: UploadFile = File(...),
                            db: Session = Depends(get_db),
                            user=Depends(get_current_admin)):
-    """Importe un export JSON (production ou corbeille) : les entrees
-    arrivent dans la corbeille comme nouveau lot, restaurables ensuite."""
+    """Importe un export JSON. Deux formats reconnus :
+    - {'tables': {...}}  → sauvegarde complète : FUSION dans les tables
+      opérationnelles (insertions uniquement, rien n'est écrasé) ;
+    - {'entrees': [...]} → export production/corbeille : arrive en
+      corbeille comme nouveau lot, restaurable ensuite."""
     try:
         payload = json.loads((await fichier.read()).decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(400, "Fichier JSON illisible")
     if not isinstance(payload, dict):
         raise HTTPException(400, "Fichier invalide")
+    if isinstance(payload.get("tables"), dict):
+        inseres, ignores = importer_complet(db, payload)
+        return {"ok": True, "mode": "fusion", "inseres": inseres, "ignores": ignores}
     n = importer_entrees(db, payload, user.id)
     if not n:
         raise HTTPException(400, "Aucune entrée valide dans le fichier")
-    return {"ok": True, "importees": n}
+    return {"ok": True, "mode": "corbeille", "importees": n}
