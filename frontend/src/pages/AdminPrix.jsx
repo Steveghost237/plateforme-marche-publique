@@ -214,6 +214,23 @@ export default function AdminPrix() {
     ? { ...v, unite: 'unite', quantite_defaut: 1, quantite_min: 0, quantite_max: null }
     : v
 
+  // Auto-remplissage en direct : qté/prix défaut → bornes min pré-remplies ;
+  // qté max → prix max calculé proportionnellement. Champs modifiables ensuite.
+  const setIng = (k, val) => setIngVal(v => {
+    const next = { ...v, [k]: val }
+    if ((next.type_saisie || 'quantite') === 'prix') return next
+    const qDef = parseFloat(next.quantite_defaut) || 0
+    const qMax = parseFloat(next.quantite_max) || 0
+    const pDef = parseInt(next.prix_defaut_fcfa) || 0
+    if (k === 'quantite_defaut') next.quantite_min = val
+    if (k === 'prix_defaut_fcfa') next.prix_min_fcfa = val
+    if (['quantite_defaut', 'quantite_max', 'prix_defaut_fcfa'].includes(k)
+        && qDef > 0 && qMax > 0 && pDef > 0) {
+      next.prix_max_fcfa = Math.round(pDef * qMax / qDef)
+    }
+    return next
+  })
+
   const saveIngredient = async (id) => {
     const erreur = erreurPrixAchat(ingVal, true)
     if (erreur) { toast.error(erreur); return }
@@ -790,11 +807,11 @@ export default function AdminPrix() {
                             {ingVal.type_saisie !== 'prix' && (
                               <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
                                 <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                  value={ingVal.quantite_defaut} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
-                                <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                  value={ingVal.quantite_defaut} onChange={e=>setIng('quantite_defaut',parseFloat(e.target.value)||0)}/></div>
+                                <div>Qté min <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                   value={ingVal.quantite_min} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
                                 <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                  value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
+                                  value={ingVal.quantite_max ?? ''} onChange={e=>setIng('quantite_max',e.target.value===''?null:parseFloat(e.target.value))}/></div>
                               </div>
                             )}
                             <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
@@ -805,16 +822,17 @@ export default function AdminPrix() {
                                   onChange={e => setIngVal(v => ({...v, prix_achat_fcfa:e.target.value === '' ? null : Number(e.target.value)}))}/>
                               </label>
                               <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                                value={ingVal.prix_defaut_fcfa} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
-                              <div>Prix min F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                                value={ingVal.prix_defaut_fcfa} onChange={e=>setIng('prix_defaut_fcfa',parseInt(e.target.value)||0)}/></div>
+                              <div>Prix min F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                 value={ingVal.prix_min_fcfa} onChange={e=>setIngVal(v=>({...v,prix_min_fcfa:parseInt(e.target.value)||0}))}/></div>
-                              <div>Prix max F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                              <div>Prix max F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                 value={ingVal.prix_max_fcfa ?? ''} onChange={e=>setIngVal(v=>({...v,prix_max_fcfa:e.target.value===''?null:parseInt(e.target.value)}))}/></div>
                               {ingVal.type_saisie !== 'prix' && (
                                 <p className="col-span-3 text-[10px] text-purple-500 font-normal">
                                   Prix calculé automatiquement : proportionnel à la quantité
                                   (prix défaut = prix pour la qté défaut — 2 kg = 2 × prix d'1 kg).
-                                  Prix min/max restent informatifs.
+                                  Qté/prix min se pré-remplissent avec les valeurs défaut et
+                                  prix max = prix défaut × qté max ÷ qté défaut — tout reste modifiable.
                                 </p>
                               )}
                             </div>
@@ -872,11 +890,11 @@ export default function AdminPrix() {
                       {ingVal.type_saisie !== 'prix' && (
                         <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
                           <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                            value={ingVal.quantite_defaut ?? 100} onChange={e=>setIngVal(v=>({...v,quantite_defaut:parseFloat(e.target.value)||0}))}/></div>
-                          <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                            value={ingVal.quantite_defaut ?? 100} onChange={e=>setIng('quantite_defaut',parseFloat(e.target.value)||0)}/></div>
+                          <div>Qté min <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                             value={ingVal.quantite_min ?? 0} onChange={e=>setIngVal(v=>({...v,quantite_min:parseFloat(e.target.value)||0}))}/></div>
                           <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                            value={ingVal.quantite_max ?? ''} onChange={e=>setIngVal(v=>({...v,quantite_max:e.target.value===''?null:parseFloat(e.target.value)}))}/></div>
+                            value={ingVal.quantite_max ?? ''} onChange={e=>setIng('quantite_max',e.target.value===''?null:parseFloat(e.target.value))}/></div>
                         </div>
                       )}
                       <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
@@ -887,11 +905,17 @@ export default function AdminPrix() {
                                   onChange={e => setIngVal(v => ({...v, prix_achat_fcfa:e.target.value === '' ? null : Number(e.target.value)}))}/>
                               </label>
                               <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
-                          value={ingVal.prix_defaut_fcfa ?? 0} onChange={e=>setIngVal(v=>({...v,prix_defaut_fcfa:parseInt(e.target.value)||0}))}/></div>
-                        <div>Prix min F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                          value={ingVal.prix_defaut_fcfa ?? 0} onChange={e=>setIng('prix_defaut_fcfa',parseInt(e.target.value)||0)}/></div>
+                        <div>Prix min F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                           value={ingVal.prix_min_fcfa ?? 0} onChange={e=>setIngVal(v=>({...v,prix_min_fcfa:parseInt(e.target.value)||0}))}/></div>
-                        <div>Prix max F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+                        <div>Prix max F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                           value={ingVal.prix_max_fcfa ?? ''} onChange={e=>setIngVal(v=>({...v,prix_max_fcfa:e.target.value===''?null:parseInt(e.target.value)}))}/></div>
+                        {ingVal.type_saisie !== 'prix' && (
+                          <p className="col-span-3 text-[10px] text-purple-500 font-normal">
+                            Qté/prix min se pré-remplissent avec les valeurs défaut ;
+                            prix max = prix défaut × qté max ÷ qté défaut — tout reste modifiable.
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center justify-between">
                         <label className="flex items-center gap-1.5 text-xs text-gray-500">

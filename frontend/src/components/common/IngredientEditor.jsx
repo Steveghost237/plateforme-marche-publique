@@ -16,7 +16,22 @@ export default function IngredientEditor({ value = [], onChange, showPrixAchat =
   const [editIdx, setEditIdx] = useState(null)
   const [erreur, setErreur] = useState('')
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  // Qté/prix défaut → bornes min pré-remplies ; qté max → prix max calculé
+  // proportionnellement. Les champs restent modifiables ensuite.
+  const set = (k, v) => setForm(f => {
+    const next = { ...f, [k]: v }
+    if ((next.type_saisie || 'quantite') === 'prix') return next
+    const qDef = toNum(next.quantite_defaut) || 0
+    const qMax = toNum(next.quantite_max) || 0
+    const pDef = parseInt(next.prix_defaut_fcfa) || 0
+    if (k === 'quantite_defaut') next.quantite_min = v
+    if (k === 'prix_defaut_fcfa') next.prix_min_fcfa = v
+    if (['quantite_defaut', 'quantite_max', 'prix_defaut_fcfa'].includes(k)
+        && qDef > 0 && qMax > 0 && pDef > 0) {
+      next.prix_max_fcfa = Math.round(pDef * qMax / qDef)
+    }
+    return next
+  })
 
   const ajouter = () => {
     if (!form.nom.trim()) return
@@ -99,7 +114,7 @@ export default function IngredientEditor({ value = [], onChange, showPrixAchat =
           <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
             <div>Qté défaut<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
               value={form.quantite_defaut} onChange={e => set('quantite_defaut', e.target.value)}/></div>
-            <div>Qté min<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+            <div>Qté min <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
               value={form.quantite_min} onChange={e => set('quantite_min', e.target.value)}/></div>
             <div>Qté max<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
               value={form.quantite_max ?? ''} onChange={e => set('quantite_max', e.target.value)}/></div>
@@ -108,11 +123,17 @@ export default function IngredientEditor({ value = [], onChange, showPrixAchat =
         <div className="grid grid-cols-3 gap-2 text-[10px] text-gray-400 font-bold">
           <div>Prix défaut F<input type="number" className="w-full border border-amber-300 bg-amber-50 rounded-lg px-2 py-1.5 text-xs mt-0.5"
             value={form.prix_defaut_fcfa} onChange={e => set('prix_defaut_fcfa', e.target.value)}/></div>
-          <div>Prix min F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+          <div>Prix min F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
             value={form.prix_min_fcfa} onChange={e => set('prix_min_fcfa', e.target.value)}/></div>
-          <div>Prix max F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
+          <div>Prix max F <span className="text-purple-400">(auto)</span><input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
             value={form.prix_max_fcfa ?? ''} onChange={e => set('prix_max_fcfa', e.target.value)}/></div>
         </div>
+        {form.type_saisie !== 'prix' && (
+          <p className="text-[10px] text-purple-500">
+            Prix proportionnel à la quantité : qté/prix min se pré-remplissent avec les
+            valeurs défaut ; prix max = prix défaut × qté max ÷ qté défaut — modifiable.
+          </p>
+        )}
         {showPrixAchat && (
           <label className="block text-xs text-gray-500">
             Prix incognito par défaut (F) * — obligatoire, privé, ajusté proportionnellement
