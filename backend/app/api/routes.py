@@ -171,11 +171,11 @@ INGREDIENT_FIELDS = {
 }
 
 def _prix_curseur_ing(ing, qte: float) -> int:
-    """Prix d'un ingrédient à une quantité donnée — même courbe que le frontend
-    (calcPrixCurseur) : interpolation par morceaux
-      quantite_min → prix_min · quantite_defaut → prix_defaut · quantite_max → prix_max
-    Ainsi le prix saisi comme « prix par défaut » est exactement le prix payé au défaut.
-    Si prix_defaut absent/0 → simple interpolation linéaire min→max (comportement historique).
+    """Prix d'un ingrédient à une quantité donnée — même calcul que le frontend
+    (calcPrixCurseur) : proportionnel au prix par défaut
+      prix = prix_defaut × quantité / quantité_défaut
+    Le prix à la quantité max est donc calculé automatiquement (2 kg = 2 × prix/kg).
+    Si prix/quantité défaut absents → interpolation linéaire min→max (secours).
     type_saisie « prix » : ingrédient vendu au prix et non à la quantité (ail, tomate,
     piment…) — le client choisit directement un montant ; le prix de référence du menu
     est prix_defaut_fcfa, indépendant de toute quantité."""
@@ -191,11 +191,11 @@ def _prix_curseur_ing(ing, qte: float) -> int:
         r = max(0.0, min(1.0, (qte - qa) / (qb - qa)))
         return pa + r * (pb - pa)
 
-    if p_def > 0 and q_min < q_def < q_max:
-        prix = interp(q_min, p_min, q_def, p_def) if qte <= q_def else interp(q_def, p_def, q_max, p_max)
+    if p_def > 0 and q_def > 0:
+        prix = p_def * qte / q_def
     else:
         prix = interp(q_min, p_min, q_max, p_max)
-    return min(max(round(prix), 50), 100000)
+    return min(max(round(prix), 50), 10000000)
 
 def _sync_prix_menu(db: Session, produit_id):
     """Après toute modif d'ingrédient : le prix affiché du menu suit sa composition.
@@ -210,8 +210,15 @@ def _sync_prix_menu(db: Session, produit_id):
     ings = (db.query(Ingredient)
               .filter(Ingredient.produit_id == produit_id, Ingredient.actif.is_(True))
               .all())
+    def plafond(i):
+        if getattr(i, "type_saisie", "quantite") == "prix":
+            return int(i.prix_max_fcfa or i.prix_defaut_fcfa or 0)
+        if getattr(i, "type_saisie", "quantite") == "toggle":
+            return int(i.prix_defaut_fcfa or 0)
+        return _prix_curseur_ing(i, float(i.quantite_max or i.quantite_defaut or 0))
+
     prod.prix_base_fcfa = sum(_prix_curseur_ing(i, float(i.quantite_defaut or 0)) for i in ings)
-    prod.prix_max_fcfa  = sum(int(i.prix_max_fcfa or 0) for i in ings)
+    prod.prix_max_fcfa  = sum(plafond(i) for i in ings)
 
 @cat_router.get("/produits/{produit_id}/ingredients", response_model=List[IngredientStaffOut])
 def list_ingredients(produit_id: UUID, db: Session = Depends(get_db), _=Depends(get_current_staff)):

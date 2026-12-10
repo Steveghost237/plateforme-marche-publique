@@ -769,15 +769,17 @@ export function ProduitDetail() {
       return pa + r * (pb - pa)
     }
 
-    // Courbe par morceaux : min→défaut→max — le prix au défaut est exactement prix_defaut_fcfa
+    // Prix proportionnel à la quantité : le prix défaut est le prix pour la
+    // quantité par défaut (2 kg = 2 × le prix d'un kilo). Le prix max est
+    // donc calculé automatiquement — pas de saisie à faire côté admin.
     let prix
-    if (pDef > 0 && qMin < qDef && qDef < qMax) {
-      prix = qte <= qDef ? interp(qMin, pMin, qDef, pDef) : interp(qDef, pDef, qMax, pMax)
+    if (pDef > 0 && qDef > 0) {
+      prix = pDef * qte / qDef
     } else {
-      // Pas de prix défaut renseigné : interpolation linéaire min→max
+      // Ingrédient non configuré : interpolation linéaire min→max (secours)
       prix = interp(qMin, pMin, qMax, pMax)
     }
-    return Math.min(Math.max(Math.round(prix), 50), 100000)
+    return Math.min(Math.max(Math.round(prix), 50), 10000000)
   }
 
   if (loading) return (

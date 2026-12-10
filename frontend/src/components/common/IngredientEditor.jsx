@@ -58,7 +58,7 @@ export default function IngredientEditor({ value = [], onChange, showPrixAchat =
                   {ing.type_saisie === 'prix'
                     ? <>💰 prix libre · {ing.prix_min_fcfa ?? 0}–{ing.prix_max_fcfa ?? '∞'} F · défaut {ing.prix_defaut_fcfa ?? 0} F</>
                     : <>{ing.quantite_min ?? 0}–{ing.quantite_max ?? '∞'}{ing.unite} · défaut {ing.quantite_defaut ?? 1}{ing.unite}
-                        {' · '}{ing.prix_min_fcfa ?? 0}–{ing.prix_max_fcfa ?? '∞'} F · défaut {ing.prix_defaut_fcfa ?? 0} F</>}
+                        {' · '}{ing.prix_defaut_fcfa ?? 0} F × qté <span className="text-purple-400">(proportionnel)</span></>}
                 </p>
               </div>
               <button type="button" onClick={() => editer(i)} className="p-1 text-purple-400 hover:text-purple-600"><Pencil size={12}/></button>

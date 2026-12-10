@@ -753,7 +753,7 @@ export default function AdminPrix() {
                                 {ing.type_saisie === 'prix'
                                   ? <>💰 prix libre · défaut {ing.prix_defaut_fcfa}F <span className="text-gray-300">({ing.prix_min_fcfa}–{ing.prix_max_fcfa ?? '∞'} F)</span></>
                                   : <>{ing.unite} · défaut {ing.quantite_defaut} · {ing.quantite_min}–{ing.quantite_max ?? '∞'}
-                                      {' · '}{ing.prix_defaut_fcfa}F <span className="text-gray-300">({ing.prix_min_fcfa}–{ing.prix_max_fcfa ?? '∞'} F)</span></>}
+                                      {' · '}{ing.prix_defaut_fcfa}F × qté <span className="text-purple-400">(proportionnel{ing.quantite_max && ing.quantite_defaut ? ` · max auto ≈ ${Math.round(ing.prix_defaut_fcfa * ing.quantite_max / ing.quantite_defaut).toLocaleString()}F` : ''})</span></>}
                               </p>
                             </div>
                             <button onClick={() => toggleIngredient(ing)} title={ing.actif !== false ? 'Actif' : 'Inactif'}
@@ -810,6 +810,13 @@ export default function AdminPrix() {
                                 value={ingVal.prix_min_fcfa} onChange={e=>setIngVal(v=>({...v,prix_min_fcfa:parseInt(e.target.value)||0}))}/></div>
                               <div>Prix max F<input type="number" className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mt-0.5"
                                 value={ingVal.prix_max_fcfa ?? ''} onChange={e=>setIngVal(v=>({...v,prix_max_fcfa:e.target.value===''?null:parseInt(e.target.value)}))}/></div>
+                              {ingVal.type_saisie !== 'prix' && (
+                                <p className="col-span-3 text-[10px] text-purple-500 font-normal">
+                                  Prix calculé automatiquement : proportionnel à la quantité
+                                  (prix défaut = prix pour la qté défaut — 2 kg = 2 × prix d'1 kg).
+                                  Prix min/max restent informatifs.
+                                </p>
+                              )}
                             </div>
                             <div className="flex items-center justify-between">
                               <label className="flex items-center gap-1.5 text-xs text-gray-500">
