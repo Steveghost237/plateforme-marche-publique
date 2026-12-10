@@ -472,11 +472,11 @@ export default function AdminCommandes() {
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
                           {!peutVoirBenefices
-                            ? (l.cout_achat_total == null ? 'Coût marché non enregistré à la commande' : `Achat au marché : ${l.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = ${l.cout_achat_total.toLocaleString()} F`)
-                            : l.cout_achat_total == null
+                            ? (l.prix_achat_fcfa == null ? 'Coût marché non enregistré à la commande' : `Achat au marché : ${l.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = ${l.cout_achat_total.toLocaleString()} F`)
+                            : l.prix_achat_fcfa == null
                             ? (l.ingredients?.some(ci => ci.prix_achat_fcfa == null)
-                              ? `Bénéfice du menu indisponible : prix incognito non enregistré pour ${l.ingredients.filter(ci => ci.prix_achat_fcfa == null).map(ci => ci.nom).join(', ')}.`
-                              : 'Prix incognito non enregistré pour ce produit à la création de la commande — bénéfice indisponible.') :
+                              ? `Prix incognito non renseigné pour ${l.ingredients.filter(ci => ci.prix_achat_fcfa == null).map(ci => ci.nom).join(', ')} — bénéfice compté à 0 F.`
+                              : 'Prix incognito non renseigné pour ce produit à la création de la commande — bénéfice compté à 0 F.') :
                             `Vente ${l.prix_total.toLocaleString()} F − achat ${l.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = bénéfice ${l.benefice.toLocaleString()} F`}
                         </p>
                         {l.ingredients?.length > 0 && (
@@ -493,7 +493,7 @@ export default function AdminCommandes() {
                                   <span className={`block ${ci.prix_achat_fcfa == null ? 'text-amber-700 font-medium' : 'text-gray-500'}`}>
                                     {!peutVoirBenefices
                                       ? (ci.prix_achat_fcfa == null ? 'Prix incognito non enregistré à la commande' : `Achat au marché : ${ci.prix_achat_fcfa.toLocaleString()} F × ${l.quantite} = ${(ci.prix_achat_fcfa * l.quantite).toLocaleString()} F`)
-                                      : ci.prix_achat_fcfa == null ? 'Prix incognito non enregistré à la commande — bénéfice indisponible' :
+                                      : ci.prix_achat_fcfa == null ? 'Prix incognito non enregistré à la commande — bénéfice compté à 0 F' :
                                         `(${ci.prix_choisi.toLocaleString()} − ${ci.prix_achat_fcfa.toLocaleString()}) × ${l.quantite} = ${ci.benefice_total.toLocaleString()} F de bénéfice`}
                                   </span>
                                 </span>
@@ -510,16 +510,17 @@ export default function AdminCommandes() {
             {peutVoirBenefices && detailFull?.rentabilite && (
               <div className="mx-5 mb-4 rounded-xl bg-emerald-50 p-4 text-sm space-y-1">
                 <p className="font-bold text-navy">Bénéfice de la commande</p>
-                {detailFull.rentabilite.couts_complets ? <>
+                <>
                   <p>Vente articles : {detailFull.sous_total_fcfa.toLocaleString()} F</p>
                   <p>Coût marché : {detailFull.rentabilite.cout_achat_total.toLocaleString()} F</p>
                   <p>Marge articles : {detailFull.rentabilite.benefice_brut.toLocaleString()} F</p>
                   <p>Réductions financées : {(detailFull.reduction_points || 0).toLocaleString()} F</p>
                   <p className="font-bold">Bénéfice après réductions : {detailFull.rentabilite.benefice_apres_reduction.toLocaleString()} F</p>
-                </> : <div className="rounded-lg bg-amber-50 p-3 text-amber-800 space-y-2" role="status">
-                  <p className="font-semibold">Bénéfice total indisponible : des prix incognito n’ont pas été enregistrés à la création de cette commande.</p>
+                </>
+                {!detailFull.rentabilite.couts_complets && <div className="rounded-lg bg-amber-50 p-3 text-amber-800 space-y-2" role="status">
+                  <p className="font-semibold">Prix incognito non renseigné à la création de cette commande — bénéfice compté à 0 F pour :</p>
                   <ul className="list-disc pl-4 space-y-1">
-                    {(detailFull.lignes || []).filter(l => l.cout_achat_total == null).map(l => (
+                    {(detailFull.lignes || []).filter(l => l.prix_achat_fcfa == null || l.ingredients?.some(ci => ci.prix_achat_fcfa == null)).map(l => (
                       <li key={l.id}>
                         {l.note || l.nom}
                         {l.ingredients?.some(ci => ci.prix_achat_fcfa == null)

@@ -20,7 +20,8 @@ from app.services.email_service import send_acceptation_emails, is_valid_email, 
 from app.schemas.schemas import (SectionOut, ProduitListOut, ProduitOut, ProduitCreateIn, AdresseIn,
     AdresseOut, CommandeCreateIn, CommandeOut, EvaluationIn, SondageIn, PaiementOut, FideliteOut, FideliteTxOut,
     NotifOut, DashboardOut, UtilisateurOut, IngredientOut, IngredientStaffOut, PrixAchatIn)
-from app.services.marges import cout_proportionnel, bilan_commande, statistiques_benefices
+from app.services.marges import (cout_proportionnel, cout_ligne_effectif, cout_ingredient_effectif,
+                                 bilan_commande, statistiques_benefices)
 from app.services.corbeille import (restaurer_archive, exporter_entrees, importer_entrees,
                                     exporter_tout, importer_complet, EXPORT_VERSION)
 
@@ -506,8 +507,9 @@ def creer_commande(p: CommandeCreateIn, db: Session = Depends(get_db), user=Depe
             db.add(CommandeIngredient(ligne_id=ligne.id, ingredient_id=ing.ingredient_id,
                                       quantite=ing.quantite, unite=ing.unite, prix_choisi=ing.prix_choisi,
                                       prix_achat_fcfa=cout))
-        if _prod.est_menu and couts and all(c is not None for c in couts):
-            ligne.prix_achat_fcfa = sum(couts)
+        if _prod.est_menu and couts:
+            ligne.prix_achat_fcfa = sum(c if c is not None else (ing.prix_choisi or 0)
+                                        for c, ing in zip(couts, l.ingredients))
     pmt = Paiement(commande_id=cmd.id, mode=p.mode_paiement, montant_fcfa=total,
                    telephone_paiement=p.telephone_paiement,
                    operateur="MTN" if "mtn" in p.mode_paiement else ("Orange" if "orange" in p.mode_paiement else None))
@@ -1301,15 +1303,15 @@ def admin_commande_detail(cmd_id: UUID, db: Session = Depends(get_db), user=Depe
                     "quantite": l.quantite or 0, "note": l.note_ligne,
                     "prix_unitaire": l.prix_unitaire, "prix_total": l.prix_total,
                     "prix_achat_fcfa": l.prix_achat_fcfa,
-                    "cout_achat_total": None if l.prix_achat_fcfa is None else l.prix_achat_fcfa * l.quantite,
-                    **({"benefice": None if l.prix_achat_fcfa is None else l.prix_total - l.prix_achat_fcfa * l.quantite}
+                    "cout_achat_total": cout_ligne_effectif(l)[0],
+                    **({"benefice": l.prix_total - cout_ligne_effectif(l)[0]}
                        if user.role in ("admin", "super_admin") else {}),
                     "ingredients": [{"nom": ci.ingredient.nom if ci.ingredient else "Ingrédient",
                                      "type_saisie": ci.ingredient.type_saisie if ci.ingredient else "quantite",
                                      "quantite": float(ci.quantite or 0), "unite": ci.unite,
                                      "prix_choisi": ci.prix_choisi or 0,
                                      "prix_achat_fcfa": ci.prix_achat_fcfa,
-                                     **({"benefice_total": None if ci.prix_achat_fcfa is None else ((ci.prix_choisi or 0) - ci.prix_achat_fcfa) * l.quantite}
+                                     **({"benefice_total": (ci.prix_choisi or 0) * l.quantite - cout_ingredient_effectif(ci, l.quantite)}
                                         if user.role in ("admin", "super_admin") else {})}
                                     for ci in (l.ingredients_cmd or [])]}
                    for l in (c.lignes or [])],

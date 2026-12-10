@@ -25,10 +25,25 @@ def test_bilan_quantites_et_reduction():
     assert bilan['benefice_apres_reduction'] == -600
 
 
-def test_cout_inconnu_pas_de_faux_benefice():
-    ligne = SimpleNamespace(prix_achat_fcfa=None, quantite=2, prix_total=2000)
+def test_cout_inconnu_benefice_zero_sans_bloquer():
+    ligne = SimpleNamespace(prix_achat_fcfa=None, quantite=2, prix_total=2000, ingredients_cmd=[])
     commande = SimpleNamespace(lignes=[ligne], sous_total_fcfa=2000, reduction_points=0)
-    assert bilan_commande(commande)['benefice_brut'] is None
+    bilan = bilan_commande(commande)
+    assert bilan['benefice_brut'] == 0
+    assert bilan['cout_achat_total'] == 2000
+    assert not bilan['couts_complets']
+
+
+def test_menu_ingredient_sans_prix_benefice_zero_partiel():
+    connu = SimpleNamespace(ingredient_id='ail', prix_choisi=500, prix_achat_fcfa=400)
+    inconnu = SimpleNamespace(ingredient_id='oignon', prix_choisi=300, prix_achat_fcfa=None)
+    ligne = SimpleNamespace(prix_achat_fcfa=None, quantite=1, prix_total=2000,
+                            ingredients_cmd=[connu, inconnu])
+    commande = SimpleNamespace(lignes=[ligne], sous_total_fcfa=2000, reduction_points=0)
+    bilan = bilan_commande(commande)
+    assert bilan['cout_achat_total'] == 700
+    assert bilan['benefice_brut'] == 1300
+    assert not bilan['couts_complets']
 
 
 def test_prix_achat_prive_et_validation():
@@ -60,12 +75,14 @@ def test_stats_reconciliation_et_couverture():
     assert bilan['courant']['benefice'] == 150
     assert bilan['courant']['commandes'] == 2
     assert bilan['courant']['inconnues'] == 1
+    assert bilan['courant']['calculees'] == 1
+    assert bilan['courant']['ventes'] == 2000
     assert bilan['prevision']['benefice'] == 200
     assert sum(j['benefice'] for j in bilan['serie']) == 150
     assert bilan['produits'][0]['benefice'] == 200
     assert bilan['ingredients'][0]['benefice'] == 200
     assert len(bilan['serie']) == 7
-    assert bilan['courant']['taux_marge'] == 15
+    assert bilan['courant']['taux_marge'] == 7.5
 
 
 def test_stats_periode_precedente_et_pertes():

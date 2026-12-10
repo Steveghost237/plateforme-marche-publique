@@ -27,12 +27,12 @@ function Courbe({ serie }) {
         points={serie.map((j, i) => `${x(i)},${y(j[cle])}`).join(' ')}/>)}
       {serie.map((j, i) => <circle key={j.date} cx={x(i)} cy={y(j.benefice)} r="5" fill="#059669"
         tabIndex="0" onMouseEnter={() => setActif(i)} onFocus={() => setActif(i)} aria-label={`${j.date} : ${montant(j.benefice)}`}>
-        <title>{j.date} : {montant(j.benefice)} après réductions · {j.calculees} calculée(s), {j.inconnues} exclue(s)</title>
+        <title>{j.date} : {montant(j.benefice)} après réductions · {j.commandes} commande(s){j.inconnues ? `, dont ${j.inconnues} à bénéfice 0 (prix incognito absent)` : ''}</title>
       </circle>)}
       {serie.filter((_, i) => i === 0 || i === serie.length - 1 || i % Math.max(1, Math.ceil(serie.length / 6)) === 0).map(j => <text
         key={j.date} x={x(serie.indexOf(j))} y="216" textAnchor="middle" fontSize="10" fill="#6b7280">{dateLabel(j.date)}</text>)}
     </svg>
-    {selection && <p className="text-xs text-gray-500">{selection.date} : {montant(selection.benefice)} après réductions · {selection.calculees} commande(s) calculée(s), {selection.inconnues} exclue(s).</p>}
+    {selection && <p className="text-xs text-gray-500">{selection.date} : {montant(selection.benefice)} après réductions · {selection.commandes} commande(s){selection.inconnues ? `, dont ${selection.inconnues} à bénéfice 0 (prix incognito absent)` : ''}.</p>}
   </div>
 }
 
@@ -106,29 +106,29 @@ function BeneficesContenu({ detaille = false }) {
     {data && <>
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {[
-          ['Bénéfice après réductions', c.calculees ? montant(c.benefice) : '—', 'Livraison hors marge'],
-          ['Marge sur les articles', c.calculees ? montant(c.brut) : '—', 'Avant réductions'],
-          ['Coût des achats marché', c.calculees ? montant(c.couts) : '—', 'Coûts figés à la commande'],
+          ['Bénéfice après réductions', c.commandes ? montant(c.benefice) : '—', 'Livraison hors marge'],
+          ['Marge sur les articles', c.commandes ? montant(c.brut) : '—', 'Avant réductions'],
+          ['Coût des achats marché', c.commandes ? montant(c.couts) : '—', 'Coûts figés à la commande'],
           ['Taux de marge après réductions', c.taux_marge == null ? '—' : `${c.taux_marge.toLocaleString('fr-FR')} %`, 'Bénéfice / ventes articles'],
-          ['Bénéfice moyen par commande', montant(c.moyenne), `${c.calculees} commande(s) calculée(s)`],
-          ['Réductions financées', c.calculees ? montant(c.reductions) : '—', 'Déduites du bénéfice'],
-          ['Écart avec la période précédente', c.calculees && data.precedent.calculees ? montant(data.variation) : '—', data.variation_pct == null ? 'Comparaison en FCFA si disponible' : `${data.variation_pct > 0 ? '+' : ''}${data.variation_pct} % · comparer la couverture`],
-          ['Bénéfice prévisionnel en cours', data.prevision.calculees ? montant(data.prevision.benefice) : '—', `${data.prevision.calculees} calculée(s), ${data.prevision.inconnues} sans coût · tous âges`],
+          ['Bénéfice moyen par commande', montant(c.moyenne), `${c.commandes} commande(s)`],
+          ['Réductions financées', c.commandes ? montant(c.reductions) : '—', 'Déduites du bénéfice'],
+          ['Écart avec la période précédente', c.commandes && data.precedent.commandes ? montant(data.variation) : '—', data.variation_pct == null ? 'Comparaison en FCFA si disponible' : `${data.variation_pct > 0 ? '+' : ''}${data.variation_pct} %`],
+          ['Bénéfice prévisionnel en cours', data.prevision.commandes ? montant(data.prevision.benefice) : '—', `${data.prevision.commandes} commande(s)${data.prevision.inconnues ? `, dont ${data.prevision.inconnues} à bénéfice 0` : ''} · tous âges`],
         ].map(([titre, valeur, sousTitre]) => <div key={titre} className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
           <p className="text-xs text-gray-500">{titre}</p><p className="text-xl font-bold text-navy my-2">{valeur}</p><p className="text-[11px] text-gray-400">{sousTitre}</p>
         </div>)}
       </div>
       <div className={`rounded-xl p-3 text-xs ${c.inconnues ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-800'}`}>
-        Du {data.debut} au {data.fin} : {c.calculees}/{c.commandes} commandes livrées calculables ; {c.inconnues} exclue(s) faute de coût marché complet.
-        {' '}Période précédente : {data.precedent.calculees}/{data.precedent.commandes} calculables.
-        {' '}Les totaux et les courbes portent uniquement sur les commandes entièrement calculables. Hors frais de paiement et autres charges : ce n’est pas un résultat net comptable.
+        Du {data.debut} au {data.fin} : {c.commandes} commande(s) livrée(s) comptée(s){c.inconnues ? ` ; ${c.inconnues} avec prix incognito non renseigné — leur bénéfice est compté à 0 F` : ''}.
+        {' '}Période précédente : {data.precedent.commandes} commande(s){data.precedent.inconnues ? `, dont ${data.precedent.inconnues} à bénéfice 0` : ''}.
+        {' '}Les totaux et les courbes portent sur toutes les commandes livrées ; un prix incognito absent compte le produit à bénéfice 0. Hors frais de paiement et autres charges : ce n’est pas un résultat net comptable.
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm"><Courbe serie={data.serie}/></div>
         <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
           <h3 className="font-semibold text-navy mb-4">De la vente au bénéfice</h3>
           <div className="space-y-4">{[['Vente des articles', c.ventes, 'bg-blue-500'], ['Achats au marché', c.couts, 'bg-amber-500'], ['Réductions', c.reductions, 'bg-purple-400'], ['Bénéfice après réductions', c.benefice, c.benefice < 0 ? 'bg-red-500' : 'bg-emerald-500']].map(([nom, valeur, couleur]) => <div key={nom}>
-            <div className="flex justify-between text-sm mb-1"><span>{nom}</span><strong>{c.calculees ? montant(valeur) : '—'}</strong></div>
+            <div className="flex justify-between text-sm mb-1"><span>{nom}</span><strong>{c.commandes ? montant(valeur) : '—'}</strong></div>
             <div className="h-3 bg-gray-100 rounded-full"><div className={`h-3 rounded-full ${couleur}`} style={{width:`${Math.abs(valeur) / Math.max(1, c.ventes, c.couts, c.reductions, Math.abs(c.benefice)) * 100}%`}}/></div>
           </div>)}</div>
           <p className="text-xs text-gray-400 mt-4">Ventes − achats − réductions = bénéfice. Les pertes sont conservées et affichées en rouge.</p>
@@ -140,7 +140,7 @@ function BeneficesContenu({ detaille = false }) {
         <details className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
           <summary className="cursor-pointer font-semibold text-navy">Détail par période et contrôle des calculs</summary>
           <div className="overflow-x-auto mt-4"><table className="w-full text-xs text-right"><thead><tr>{['Période', 'Calculées / livrées', 'Ventes', 'Achats', 'Marge articles', 'Réductions', 'Bénéfice'].map(h => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}</tr></thead>
-            <tbody>{data.serie.map(j => <tr key={j.date} className="border-t border-gray-100"><td className="p-2 whitespace-nowrap">{j.date}</td><td className="p-2">{j.calculees}/{j.commandes}</td>{['ventes', 'couts', 'brut', 'reductions', 'benefice'].map(cle => <td key={cle} className={`p-2 whitespace-nowrap ${j[cle] < 0 ? 'text-red-600' : ''}`}>{j.commandes && !j.calculees ? '—' : montant(j[cle])}</td>)}</tr>)}</tbody>
+            <tbody>{data.serie.map(j => <tr key={j.date} className="border-t border-gray-100"><td className="p-2 whitespace-nowrap">{j.date}</td><td className="p-2">{j.commandes}{j.inconnues ? ` (${j.inconnues} à 0 F)` : ''}</td>{['ventes', 'couts', 'brut', 'reductions', 'benefice'].map(cle => <td key={cle} className={`p-2 whitespace-nowrap ${j[cle] < 0 ? 'text-red-600' : ''}`}>{montant(j[cle])}</td>)}</tr>)}</tbody>
           </table></div>
         </details>
       </>}

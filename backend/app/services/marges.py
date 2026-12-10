@@ -13,22 +13,40 @@ def cout_proportionnel(prix_choisi, prix_defaut, prix_achat):
                .quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
 
+def cout_ligne_effectif(ligne):
+    """Coût total de la ligne. Prix incognito manquant -> coût = prix de vente
+    (bénéfice 0), sans bloquer les totaux. Retourne (cout_total, complet)."""
+    ingredients = getattr(ligne, 'ingredients_cmd', None) or []
+    if ligne.prix_achat_fcfa is not None:
+        return (ligne.prix_achat_fcfa * ligne.quantite,
+                all(i.prix_achat_fcfa is not None for i in ingredients))
+    if ingredients:
+        cout_unitaire = sum(i.prix_achat_fcfa if i.prix_achat_fcfa is not None else (i.prix_choisi or 0)
+                            for i in ingredients)
+        return cout_unitaire * ligne.quantite, False
+    return ligne.prix_total, False
+
+
+def cout_ingredient_effectif(ingredient, quantite):
+    """Coût total d'un ingrédient commandé ; prix incognito manquant -> prix_choisi (bénéfice 0)."""
+    unitaire = ingredient.prix_achat_fcfa if ingredient.prix_achat_fcfa is not None else (ingredient.prix_choisi or 0)
+    return unitaire * quantite
+
+
 def bilan_commande(commande):
-    lignes = []
+    couts, complet = 0, bool(commande.lignes)
     for ligne in commande.lignes:
-        cout = ligne.prix_achat_fcfa
-        lignes.append({
-            'cout_achat_total': None if cout is None else cout * ligne.quantite,
-            'benefice': None if cout is None else ligne.prix_total - cout * ligne.quantite,
-        })
-    complet = bool(lignes) and all(l['cout_achat_total'] is not None for l in lignes)
-    cout_total = sum(l['cout_achat_total'] for l in lignes) if complet else None
-    brut = commande.sous_total_fcfa - cout_total if complet else None
+        cout_ligne, complet_ligne = cout_ligne_effectif(ligne)
+        couts += cout_ligne
+        complet = complet and complet_ligne
+    if not commande.lignes:
+        couts = commande.sous_total_fcfa
+    brut = commande.sous_total_fcfa - couts
     return {
         'couts_complets': complet,
-        'cout_achat_total': cout_total,
+        'cout_achat_total': couts,
         'benefice_brut': brut,
-        'benefice_apres_reduction': None if brut is None else brut - (commande.reduction_points or 0),
+        'benefice_apres_reduction': brut - (commande.reduction_points or 0),
     }
 
 
@@ -58,10 +76,10 @@ def statistiques_benefices(commandes, jours=30, maintenant=None):
 
     def ajouter(total, commande, bilan):
         total['commandes'] += 1
-        if not bilan['couts_complets']:
+        if bilan['couts_complets']:
+            total['calculees'] += 1
+        else:
             total['inconnues'] += 1
-            return
-        total['calculees'] += 1
         total['ventes'] += commande.sous_total_fcfa
         total['couts'] += bilan['cout_achat_total']
         total['reductions'] += commande.reduction_points or 0
@@ -92,17 +110,14 @@ def statistiques_benefices(commandes, jours=30, maintenant=None):
         ajouter(courant, commande, bilan)
         cle = jour.strftime('%Y-%m') if jours > 90 else jour.isoformat()
         ajouter(serie[cle], commande, bilan)
-        if not bilan['couts_complets']:
-            continue
         for ligne in commande.lignes:
             classer(produits, ligne.produit_id, ligne.produit.nom if ligne.produit else 'Produit',
-                    ligne.prix_total, ligne.prix_achat_fcfa * ligne.quantite, ligne.quantite)
+                    ligne.prix_total, cout_ligne_effectif(ligne)[0], ligne.quantite)
             for ing in ligne.ingredients_cmd:
-                if ing.prix_achat_fcfa is not None:
-                    classer(ingredients, ing.ingredient_id, ing.ingredient.nom if ing.ingredient else 'Ingrédient',
-                            ing.prix_choisi * ligne.quantite, ing.prix_achat_fcfa * ligne.quantite, ligne.quantite)
+                classer(ingredients, ing.ingredient_id, ing.ingredient.nom if ing.ingredient else 'Ingrédient',
+                        ing.prix_choisi * ligne.quantite, cout_ingredient_effectif(ing, ligne.quantite), ligne.quantite)
     courant['taux_marge'] = round(courant['benefice'] / courant['ventes'] * 100, 2) if courant['ventes'] else None
-    courant['moyenne'] = round(courant['benefice'] / courant['calculees']) if courant['calculees'] else None
+    courant['moyenne'] = round(courant['benefice'] / courant['commandes']) if courant['commandes'] else None
     variation = courant['benefice'] - avant['benefice']
     return dict(
         debut=debut.isoformat(), fin=fin.isoformat(), jours=jours,
