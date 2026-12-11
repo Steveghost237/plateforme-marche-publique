@@ -80,6 +80,7 @@ python migrate_marches.py
 # 2f-bis. Produits historiques repassés disponibles (pas de gestion de stock)
 echo "[2f-bis/3] Remise en stock des produits..."
 python migrate_stock_dispo.py
+python migrate_alerte_stock.py
 
 # 2g. Alignement des images produits sur l'état audité (idempotent,
 #     n'écrase jamais un upload admin /uploads/)

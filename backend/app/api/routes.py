@@ -12,7 +12,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, get_current_admin, get_current_staff, get_optional_user, hash_password, valider_mot_de_passe_fort
 from app.models.models import (Section, Produit, Ingredient, Adresse, Commande, CommandeLigne,
     CommandeIngredient, Paiement, Livreur, FideliteCompte, FideliteTransaction, FideliteRecompense,
-    FideliteAvantage,
+    FideliteAvantage, AlerteStock,
     Notification, Evaluation, Utilisateur, Parametre, ListeFavorite, ListeFavoriteLigne, ZoneLivraison,
     Temoignage, PointAchat, PanierItem, SuggestionProduit, VoteSuggestion)
 from app.api.routes_extra import calculer_frais_livraison, haversine, MARCHE_LAT, MARCHE_LON, est_heure_pointe, heure_cameroun, geocoder_adresse, frais_courses_pour
@@ -116,16 +116,54 @@ PRODUIT_EDITABLE_FIELDS = {
     "stock_dispo", "ordre", "section_id", "prix_achat_fcfa",
 }
 
+def _notifier_retour_stock(db: Session, prod):
+    """« Me prévenir » : notifie en cloche tous les inscrits au retour en stock,
+    puis consomme les alertes (une seule notification par inscription)."""
+    alertes = db.query(AlerteStock).filter(AlerteStock.produit_id == prod.id).all()
+    for a in alertes:
+        db.add(Notification(destinataire_id=a.utilisateur_id, type="retour_stock",
+            titre=f"« {prod.nom} » de retour en stock",
+            corps="Le produit que vous suiviez est de nouveau disponible au marché.",
+            donnees_json={"produit_id": str(prod.id), "slug": prod.slug}))
+        db.delete(a)
+
 @cat_router.put("/produits/{produit_id}")
 def update_produit(produit_id: UUID, body: dict = None, db: Session = Depends(get_db), _=Depends(get_current_staff)):
     body = body or {}
     prod = db.query(Produit).filter(Produit.id == produit_id).first()
     if not prod: raise HTTPException(404)
     _valider_prix_achat(body, prod, obligatoire=not body.get('est_menu', prod.est_menu) and body != {'est_actif': False})
+    etait_rupture = not prod.stock_dispo
     for k, v in body.items():
         if k in PRODUIT_EDITABLE_FIELDS:
             setattr(prod, k, v)
+    if etait_rupture and prod.stock_dispo:
+        _notifier_retour_stock(db, prod)
     db.commit(); return {"ok": True}
+
+@cat_router.post("/produits/{produit_id}/alerte-stock")
+def alerte_stock(produit_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    prod = db.query(Produit).filter(Produit.id == produit_id, Produit.deleted_at.is_(None)).first()
+    if not prod: raise HTTPException(404)
+    if prod.stock_dispo:
+        return {"abonne": False, "deja_en_stock": True}
+    existe = (db.query(AlerteStock)
+                .filter(AlerteStock.produit_id == produit_id,
+                        AlerteStock.utilisateur_id == user.id).first())
+    if existe: return {"abonne": True, "deja": True}
+    db.add(AlerteStock(produit_id=produit_id, utilisateur_id=user.id))
+    db.commit(); return {"abonne": True}
+
+@cat_router.delete("/produits/{produit_id}/alerte-stock")
+def retirer_alerte_stock(produit_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    db.query(AlerteStock).filter(AlerteStock.produit_id == produit_id,
+                               AlerteStock.utilisateur_id == user.id).delete()
+    db.commit(); return {"ok": True}
+
+@cat_router.get("/mes-alertes-stock", response_model=List[str])
+def mes_alertes_stock(db: Session = Depends(get_db), user=Depends(get_current_user)):
+    return [str(a.produit_id) for a in
+            db.query(AlerteStock).filter(AlerteStock.utilisateur_id == user.id).all()]
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads", "produits")
 os.makedirs(UPLOAD_DIR, exist_ok=True)

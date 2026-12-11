@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import (Column, String, Boolean, Integer, SmallInteger, Text,
-    DateTime, Date, Numeric, ForeignKey, Enum as SAEnum, Uuid, JSON)
+    DateTime, Date, Numeric, ForeignKey, Enum as SAEnum, Uuid, JSON,
+    UniqueConstraint)
 from sqlalchemy.dialects.postgresql import JSONB as _PGJSONB
 
 class UUID(Uuid):
@@ -448,6 +449,16 @@ class Notification(Base):
     lue_at          = Column(DateTime(timezone=True))
     created_at      = Column(DateTime(timezone=True), default=datetime.utcnow)
     destinataire    = relationship("Utilisateur", back_populates="notifications")
+
+class AlerteStock(Base):
+    """Inscription client « Me prévenir » sur un produit en rupture —
+    notifiée puis supprimée au retour en stock."""
+    __tablename__ = "alertes_stock"
+    id             = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    produit_id     = Column(UUID(as_uuid=True), ForeignKey("produits.id", ondelete="CASCADE"), nullable=False)
+    utilisateur_id = Column(UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False)
+    created_at     = Column(DateTime(timezone=True), default=datetime.utcnow)
+    __table_args__ = (UniqueConstraint('produit_id', 'utilisateur_id'),)
 
 # ── PARAMÈTRES ────────────────────────────────────────────────
 class Parametre(Base):

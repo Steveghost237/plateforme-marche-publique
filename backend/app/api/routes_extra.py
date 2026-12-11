@@ -535,7 +535,7 @@ def get_tous_prix(
 
 @admin_prix_router.put("/{produit_id}")
 def update_prix(produit_id: UUID, body: dict, db: Session = Depends(get_db), admin=Depends(get_current_staff)):
-    from app.api.routes import _valider_prix_achat
+    from app.api.routes import _valider_prix_achat, _notifier_retour_stock
     prod = db.query(Produit).filter(Produit.id == produit_id).first()
     if not prod: raise HTTPException(404)
     _valider_prix_achat(body, prod, obligatoire=not prod.est_menu and body != {'est_actif': False})
@@ -554,10 +554,13 @@ def update_prix(produit_id: UUID, body: dict, db: Session = Depends(get_db), adm
         ))
         prod.prix_base_fcfa = nouveau_prix
 
+    etait_rupture = not prod.stock_dispo
     for field in ("prix_max_fcfa", "est_actif", "est_populaire", "est_nouveau", "stock_dispo",
                   "image_url", "nom", "description", "prix_achat_fcfa"):
         if field in body:
             setattr(prod, field, body[field])
+    if etait_rupture and prod.stock_dispo:
+        _notifier_retour_stock(db, prod)
 
     db.commit()
     return {"ok": True, "nouveau_prix": prod.prix_base_fcfa}

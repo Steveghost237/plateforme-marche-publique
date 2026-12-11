@@ -666,7 +666,19 @@ export function Catalogue() {
 
 function ProduitCard({ produit: p, fallback }) {
   const { add } = usePanier()
+  const { isAuth } = useAuth()
+  const [abonne, setAbonne] = useState(false)
   const img = getImageUrl(p.image_url) || fallback
+
+  const prevenir = async (e) => {
+    e.preventDefault()
+    if (!isAuth) { toast('Connectez-vous pour être notifié du retour en stock', { icon:'🔔' }); return }
+    try {
+      const { data } = await api.post(`/catalogue/produits/${p.id}/alerte-stock`)
+      setAbonne(true)
+      toast.success(data.deja ? 'Vous êtes déjà inscrit à cette alerte' : 'Vous serez notifié dès le retour en stock !', { icon:'🔔' })
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
+  }
 
   const handleAdd = (e) => {
     e.preventDefault()
@@ -683,9 +695,9 @@ function ProduitCard({ produit: p, fallback }) {
         {!p.stock_dispo && (
           <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-2">
             <span className="bg-white text-gray-700 text-xs font-bold px-3 py-1 rounded-full">Rupture de stock</span>
-            <button onClick={e => { e.preventDefault(); toast('Vous serez notifié dès le retour en stock !', { icon:'🔔' }) }}
+            <button onClick={prevenir}
               className="bg-amber-400 text-gray-900 text-[10px] font-bold px-3 py-1 rounded-full hover:bg-amber-300 transition-colors min-h-[32px]">
-              🔔 Me prévenir
+              {abonne ? '🔔 Alerté !' : '🔔 Me prévenir'}
             </button>
           </div>
         )}
@@ -730,10 +742,28 @@ export function ProduitDetail() {
   const { slug } = useParams()
   const navigate  = useNavigate()
   const { add }   = usePanier()
+  const { isAuth } = useAuth()
   const [produit, setProduit] = useState(null)
   const [loading, setLoading] = useState(true)
   const [config, setConfig]   = useState({})
   const [qty, setQty]         = useState(1)
+  const [alerte, setAlerte]   = useState(false)
+
+  useEffect(() => {
+    if (!isAuth || !produit || produit.stock_dispo) return
+    api.get('/catalogue/mes-alertes-stock')
+      .then(({ data }) => setAlerte(data.includes(produit.id)))
+      .catch(() => {})
+  }, [isAuth, produit])
+
+  const prevenir = async () => {
+    if (!isAuth) { toast('Connectez-vous pour être notifié du retour en stock', { icon:'🔔' }); return }
+    try {
+      const { data } = await api.post(`/catalogue/produits/${produit.id}/alerte-stock`)
+      setAlerte(true)
+      toast.success(data.deja ? 'Vous êtes déjà inscrit à cette alerte' : 'Vous serez notifié dès le retour en stock !', { icon:'🔔' })
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
+  }
 
   useEffect(() => {
     api.get(`/catalogue/produits/${slug}`).then(r => {
@@ -872,8 +902,12 @@ export function ProduitDetail() {
               <div className="relative h-72 sm:h-[340px]">
                 <SafeImg src={img} alt={produit.nom} className="w-full h-full object-cover" />
                 {!produit.stock_dispo && (
-                  <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center gap-3">
                     <span className="bg-white text-gray-700 font-bold px-4 py-2 rounded-full">Temporairement indisponible</span>
+                    <button onClick={prevenir}
+                      className="bg-amber-400 text-gray-900 text-xs font-bold px-4 py-2 rounded-full hover:bg-amber-300 transition-colors">
+                      {alerte ? '🔔 Alerté !' : '🔔 Me prévenir'}
+                    </button>
                   </div>
                 )}
                 <div className="absolute top-3 left-3 flex gap-2">
