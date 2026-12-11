@@ -466,9 +466,6 @@ IMAGE_MAP = {
     'yaourt-nature-pot-125ml': '/static/images/produits/yaourt-nature-pot-125ml.jpg',
 }
 
-import os
-from app.services.storage import image_disponible
-
 db = SessionLocal()
 prods = {p.slug: p for p in db.query(Produit).all()}
 maj = 0
@@ -476,11 +473,8 @@ for slug, url in IMAGE_MAP.items():
     p = prods.get(slug)
     if not p:
         continue
-    # Ne pas écraser un upload admin encore valide (fichier présent ou URL
-    # externe type Cloudinary). Un /uploads/ dont le fichier a été effacé par
-    # le filesystem éphémère de Render est réaligné sur l'image de référence.
-    if p.image_url and p.image_url != url and image_disponible(p.image_url) \
-            and (p.image_url.startswith('/uploads/') or p.image_url.startswith('http')):
+    # Ne pas écraser un upload fait via l'admin (sauf si c'est la cible)
+    if p.image_url and p.image_url.startswith('/uploads/') and url != p.image_url:
         continue
     if p.image_url != url:
         p.image_url = url

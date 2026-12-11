@@ -175,16 +175,23 @@ async def upload_produit_image(
     db: Session = Depends(get_db),
     _=Depends(get_current_staff),
 ):
-    from app.services.storage import save_image, chemin_local
     prod = db.query(Produit).filter(Produit.id == produit_id).first()
     if not prod:
         raise HTTPException(404, "Produit introuvable")
-    url = await save_image(file, "produits")
-    # Delete old local file if any (les URL Cloudinary n'ont pas de fichier local)
-    old = chemin_local(prod.image_url)
-    if old and os.path.exists(old):
-        os.remove(old)
-    prod.image_url = url
+    ext = os.path.splitext(file.filename or "")[1] or ".jpg"
+    if ext.lower() not in (".jpg", ".jpeg", ".jfif", ".pjpeg", ".pjp", ".png", ".webp", ".gif", ".avif", ".bmp"):
+        raise HTTPException(400, f"Format image non supporté ({ext.lower() or 'aucun'}) — utilisez jpg, png, webp, gif, avif ou bmp")
+    fname = f"{_uuid.uuid4().hex}{ext.lower()}"
+    fpath = os.path.join(UPLOAD_DIR, fname)
+    contents = await file.read()
+    with open(fpath, "wb") as f:
+        f.write(contents)
+    # Delete old local file if any
+    if prod.image_url and prod.image_url.startswith("/uploads/"):
+        old = os.path.join(os.path.dirname(UPLOAD_DIR), *prod.image_url.split("/")[2:])
+        if os.path.exists(old):
+            os.remove(old)
+    prod.image_url = f"/uploads/produits/{fname}"
     db.commit()
     return {"ok": True, "image_url": prod.image_url}
 
