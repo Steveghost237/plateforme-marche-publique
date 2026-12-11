@@ -77,6 +77,10 @@ echo "[2f/3] Verification zones de livraison..."
 python seed_zones_livraison.py
 python migrate_marches.py
 
+# 2f-bis. Produits historiques repassés disponibles (pas de gestion de stock)
+echo "[2f-bis/3] Remise en stock des produits..."
+python migrate_stock_dispo.py
+
 # 2g. Alignement des images produits sur l'état audité (idempotent,
 #     n'écrase jamais un upload admin /uploads/)
 echo "[2g/3] Alignement images produits..."

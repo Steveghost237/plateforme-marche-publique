@@ -524,7 +524,7 @@ def get_tous_prix(
             "prix_achat_fcfa": p.prix_achat_fcfa,
             "prix_max_fcfa": p.prix_max_fcfa,
             "est_actif": p.est_actif, "est_populaire": p.est_populaire,
-            "est_menu": p.est_menu,
+            "est_menu": p.est_menu, "stock_dispo": p.stock_dispo,
             "section_nom": p.section.nom if p.section else None,
             "section_code": p.section.code if p.section else None,
             "section_id": str(p.section_id) if p.section_id else None,

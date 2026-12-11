@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, Search, Save, TrendingUp, TrendingDown, BarChart2, RefreshCw, Edit2, X, Check, Trash2, Plus, UtensilsCrossed, Camera } from 'lucide-react'
+import { ChevronLeft, Search, Save, TrendingUp, TrendingDown, BarChart2, RefreshCw, Edit2, X, Check, Trash2, Plus, UtensilsCrossed, Camera, Package } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api, { apiErr, getImageUrl } from '../utils/api'
 import { useConfirm } from '../components/common/useConfirm'
@@ -146,6 +146,14 @@ export default function AdminPrix() {
       await api.put(`/admin/prix/${p.id}`, { est_actif: !p.est_actif })
       setProduits(prev => prev.map(x => x.id === p.id ? {...x, est_actif: !p.est_actif} : x))
       toast.success(p.est_actif ? `"${p.nom}" désactivé` : `"${p.nom}" activé`)
+    } catch (err) { toast.error(apiErr(err, 'Erreur')) }
+  }
+
+  const toggleStock = async (p) => {
+    try {
+      await api.put(`/admin/prix/${p.id}`, { stock_dispo: !p.stock_dispo })
+      setProduits(prev => prev.map(x => x.id === p.id ? {...x, stock_dispo: !p.stock_dispo} : x))
+      toast.success(p.stock_dispo ? `"${p.nom}" marqué en rupture de stock` : `"${p.nom}" de nouveau en stock`)
     } catch (err) { toast.error(apiErr(err, 'Erreur')) }
   }
 
@@ -399,6 +407,11 @@ export default function AdminPrix() {
 
                       {/* Actions */}
                       <div className="col-span-1 flex items-center justify-end gap-1">
+                        <button onClick={() => toggleStock(p)}
+                          title={p.stock_dispo !== false ? 'En stock — cliquer pour marquer en rupture' : 'En rupture — cliquer pour remettre en stock'}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${p.stock_dispo === false ? 'bg-red-50 hover:bg-red-100 text-red-400' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-500'}`}>
+                          <Package size={11}/>
+                        </button>
                         {p.est_menu && (
                           <button onClick={() => openIngredients(p)} title="Gérer les ingrédients du menu"
                             className="w-7 h-7 bg-purple-50 hover:bg-purple-100 text-purple-500 rounded-lg flex items-center justify-center transition-colors">
