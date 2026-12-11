@@ -60,6 +60,11 @@ services:
       # ── CodingMailer (fallback si Gmail SMTP échoue) ──
       - key: CODINGMAILER_URL
         value: https://codingmailer.onrender.com/send-email
+      # ── Cloudinary (stockage persistant des images uploadées — le filesystem
+      # Render est éphémère : sans ça les photos disparaissent à chaque deploy)
+      # Créer un compte gratuit sur https://cloudinary.com → Dashboard → API Env variable
+      - key: CLOUDINARY_URL
+        sync: false  # cloudinary://<api_key>:<api_secret>@<cloud_name>
 
 # Base de données hébergée sur Neon.tech (gratuit)
 # Ajouter DATABASE_URL manuellement dans les env vars Render

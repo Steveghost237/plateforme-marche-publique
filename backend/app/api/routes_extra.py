@@ -209,33 +209,18 @@ def calculer_frais(body: dict, db: Session = Depends(get_db), user=Depends(get_o
 # ══════════════════════════════════════════════
 upload_router = APIRouter(prefix="/uploads", tags=["Uploads"])
 UPLOADS_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")
-IMG_EXT = (".jpg", ".jpeg", ".jfif", ".pjpeg", ".pjp", ".png", ".webp", ".gif", ".avif", ".bmp")
-IMG_MAX = 5 * 1024 * 1024  # 5 Mo
 
-async def _save_image(file: UploadFile, sous_dossier: str) -> str:
-    ext = os.path.splitext(file.filename or "")[1].lower() or ".jpg"
-    if ext not in IMG_EXT:
-        raise HTTPException(400, f"Format image non supporté ({ext or 'aucun'}) — utilisez jpg, png, webp, gif, avif ou bmp")
-    contents = await file.read()
-    if len(contents) > IMG_MAX:
-        raise HTTPException(400, "Image trop lourde (max 5 Mo)")
-    dossier = os.path.join(UPLOADS_ROOT, sous_dossier)
-    os.makedirs(dossier, exist_ok=True)
-    fname = f"{uuid.uuid4().hex}{ext}"
-    with open(os.path.join(dossier, fname), "wb") as f:
-        f.write(contents)
-    return f"/uploads/{sous_dossier}/{fname}"
+from app.services.storage import save_image as _save_image, chemin_local
 
 @upload_router.post("/avatar")
 async def upload_avatar(file: UploadFile = File(...), db: Session = Depends(get_db), user=Depends(get_current_user)):
     """Photo de profil — tous les rôles (client, livreur, agent, admin)."""
     url = await _save_image(file, "avatars")
-    # Supprime l'ancienne photo locale
-    if user.avatar_url and user.avatar_url.startswith("/uploads/"):
-        old = os.path.join(UPLOADS_ROOT, *user.avatar_url.split("/")[2:])
-        if os.path.exists(old):
-            try: os.remove(old)
-            except OSError: pass
+    # Supprime l'ancienne photo locale (les anciennes URL Cloudinary restent — pas de fichier local)
+    old = chemin_local(user.avatar_url)
+    if old and os.path.exists(old):
+        try: os.remove(old)
+        except OSError: pass
     user.avatar_url = url
     db.commit()
     return {"ok": True, "avatar_url": url}
