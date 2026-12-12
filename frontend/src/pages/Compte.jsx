@@ -227,10 +227,10 @@ export function MesCommandes() {
   const [paying, setPaying]     = useState(false)
 
   const MODES_PAIEMENT = [
-    { val:'mtn_mobile_money', label:'MTN Mobile Money',            emoji:'🟡' },
-    { val:'orange_money',     label:'Orange Money',                emoji:'🟠' },
-    { val:'stripe',           label:'Carte bancaire (Visa/MC)',    emoji:'💳' },
-    { val:'paypal',           label:'PayPal',                      emoji:'🅿️' },
+    { val:'mtn_mobile_money', label:'MTN Mobile Money',            logo:'/images/paiements/mtn-momo.svg' },
+    { val:'orange_money',     label:'Orange Money',                logo:'/images/paiements/orange-money.svg' },
+    { val:'stripe',           label:'Carte bancaire (Visa/MC)',    logo:'/images/paiements/stripe.svg' },
+    { val:'paypal',           label:'PayPal',                      logo:'/images/paiements/paypal.svg' },
     { val:'especes',          label:'Espèces à la livraison',      emoji:'💵' },
   ]
 
@@ -331,7 +331,9 @@ export function MesCommandes() {
                     <button key={m.val} onClick={() => setPayMode(m.val)}
                       className={`w-full text-left px-3 py-2.5 rounded-xl border-2 flex items-center gap-2.5 transition-all text-sm
                         ${payMode === m.val ? 'border-[#0D2137] bg-[#0D2137]/5' : 'border-gray-200 hover:border-[#0D2137]/30'}`}>
-                      <span className="text-lg">{m.emoji}</span>
+                      {m.logo
+                        ? <img src={m.logo} alt={m.label} className="w-14 h-8 object-contain rounded shrink-0"/>
+                        : <span className="text-lg">{m.emoji}</span>}
                       <span className="font-medium text-[#0D2137] flex-1">{m.label}</span>
                       {payMode === m.val && <Check size={15} className="text-[#0D2137]"/>}
                     </button>

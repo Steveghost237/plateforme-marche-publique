@@ -37,6 +37,20 @@ services:
         sync: false
       - key: NOTCHPAY_SANDBOX
         value: false
+      # ── Stripe (cartes Visa/MC) ──
+      # Obtenir sur https://dashboard.stripe.com → Developers → API keys
+      - key: STRIPE_SECRET_KEY
+        sync: false  # ← Coller sk_live_xxx
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false  # optionnel — vérif webhook
+      # ── PayPal ──
+      # Obtenir sur https://developer.paypal.com → Apps & Credentials
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_SECRET
+        sync: false
+      - key: PAYPAL_SANDBOX
+        value: false  # false = paiements réels
       # ── Infobip SMS (confirmation commandes) ──
       # Obtenir sur https://portal.infobip.com → API Keys
       - key: INFOBIP_API_KEY

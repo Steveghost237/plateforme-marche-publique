@@ -192,7 +192,7 @@ export function Inscription() {
                 <button key={o} type="button" onClick={() => setOp(o)}
                   className={`py-3 rounded-xl border-2 text-sm font-semibold transition-colors
                     ${op === o ? 'border-navy bg-navy text-white' : 'border-gray-200 text-gray-600 hover:border-navy/30'}`}>
-                  {o === 'MTN' ? '🟡' : '🟠'} {o}
+                  <span className="inline-flex items-center justify-center gap-2"><img src={o === 'MTN' ? '/images/paiements/mtn-momo.svg' : '/images/paiements/orange-money.svg'} alt={o} className={`h-5 w-auto object-contain rounded ${op === o ? 'bg-white' : ''}`}/> {o}</span>
                 </button>
               ))}
             </div>

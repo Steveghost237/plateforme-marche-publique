@@ -57,12 +57,12 @@ const SECTIONS_DATA = [
 ]
 
 const FALLBACK_PRODUCTS = [
-  { nom:'Menu ERU complet',    prix:4000, img:'/images/accueil/photo-1565299507177-b0ac66763828.jpg', slug:'menu-eru',     badge:'Bestseller' },
-  { nom:'Ndolé aux crevettes', prix:3500, img:'/images/accueil/photo-1547592180-85f173990554.jpg', slug:'menu-ndole',   badge:'Populaire' },
-  { nom:'Poulet DG',           prix:4500, img:'/images/accueil/photo-1567620832903-9fc6debc209f.jpg', slug:'menu-poulet-dg', badge:null },
-  { nom:'Koki traditionnel',   prix:2500, img:'/images/accueil/photo-1512621776951-a57141f2eefd.jpg', slug:'menu-koki',    badge:'Nouveau' },
-  { nom:'Mbongo Tchobi',       prix:5000, img:'/images/accueil/photo-1565299585323-38d6b0865b47.jpg', slug:'menu-mbongo',  badge:null },
-  { nom:'Okok aux arachides',  prix:3000, img:'/images/accueil/photo-1574484284002-952d92456975.jpg', slug:'menu-okok',    badge:null },
+  { nom:'Menu ERU complet',    prix:4000, img:'/images/menus/eru-complet-real.jpg',      slug:'menu-eru',     badge:'Bestseller' },
+  { nom:'Ndolé aux crevettes', prix:3500, img:'/images/menus/ndole.jpg.jpeg',            slug:'menu-ndole',   badge:'Populaire' },
+  { nom:'Poulet DG',           prix:4500, img:'/images/menus/poulet-dg-real.jpg',        slug:'menu-poulet-dg', badge:null },
+  { nom:'Koki traditionnel',   prix:2500, img:'/images/menus/Koki.jpeg',                 slug:'menu-koki',    badge:'Nouveau' },
+  { nom:'Mbongo Tchobi',       prix:5000, img:'/images/menus/mbongo-tchobi-real.jpg',    slug:'menu-mbongo',  badge:null },
+  { nom:'Okok aux arachides',  prix:3000, img:'/images/menus/okok-arachides-real.jpg',   slug:'menu-okok',    badge:null },
 ]
 
 const TESTIMONIALS = [

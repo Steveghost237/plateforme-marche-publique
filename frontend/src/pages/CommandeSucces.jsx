@@ -129,7 +129,8 @@ export default function CommandeSucces() {
             <div className="w-20 h-20 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
               <Smartphone size={42} className="text-amber-600"/>
             </div>
-            <h2 className="font-bold text-[#0D2137] text-xl mb-2">
+            <h2 className="font-bold text-[#0D2137] text-xl mb-2 flex items-center justify-center gap-2">
+              {operator && <img src={operator === 'Orange' ? '/images/paiements/orange-money.svg' : '/images/paiements/mtn-momo.svg'} alt={operator} className="h-7 w-auto object-contain rounded"/>}
               {operator || 'Mobile Money'} — Confirmez sur votre téléphone
             </h2>
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4 text-left">

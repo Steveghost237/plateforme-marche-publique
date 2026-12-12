@@ -510,11 +510,11 @@ export function Checkout() {
     { val:'soir_17h_19h',  label:'Soir',   time:'17h – 19h',emoji:'🌆' },
   ]
   const MODES = [
-    { val:'mtn_mobile_money', label:t('payment_mtn'), emoji:'🟡' },
-    { val:'orange_money',     label:t('payment_orange'), emoji:'🟠' },
-    { val:'stripe',           label:t('payment_stripe'), emoji:'💳' },
-    { val:'paypal',           label:t('payment_paypal'), emoji:'🅿️' },
-    { val:'especes',          label:t('payment_cash'), emoji:'💵' },
+    { val:'mtn_mobile_money', label:t('payment_mtn'),    logo:'/images/paiements/mtn-momo.svg' },
+    { val:'orange_money',     label:t('payment_orange'), logo:'/images/paiements/orange-money.svg' },
+    { val:'stripe',           label:t('payment_stripe'), logo:'/images/paiements/stripe.svg' },
+    { val:'paypal',           label:t('payment_paypal'), logo:'/images/paiements/paypal.svg' },
+    { val:'especes',          label:t('payment_cash'),   emoji:'💵' },
   ]
 
   if (step === 4) return (
@@ -793,7 +793,9 @@ export function Checkout() {
                   <button key={m.val} onClick={() => setSel(s => ({...s, mode: m.val}))}
                     className={`w-full text-left p-4 rounded-xl border-2 flex items-center gap-3 transition-all
                       ${sel.mode === m.val ? 'border-[#0D2137] bg-[#0D2137]/5 shadow-sm' : 'border-gray-200 hover:border-[#0D2137]/30'}`}>
-                    <span className="text-2xl">{m.emoji}</span>
+                    {m.logo
+                      ? <img src={m.logo} alt={m.label} className="w-16 h-9 object-contain rounded shrink-0"/>
+                      : <span className="text-2xl">{m.emoji}</span>}
                     <div className="flex-1">
                       <p className="font-bold text-[#0D2137] text-sm">{m.label}</p>
                       <p className="text-xs text-gray-400">{m.val === 'especes' ? t('payment_pay_on_delivery') : t('payment_instant')}</p>
@@ -816,13 +818,13 @@ export function Checkout() {
                 </div>
               )}
               {sel.mode === 'stripe' && (
-                <div className="mb-5 bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
-                  💳 {t('payment_stripe_info')}
+                <div className="mb-5 bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700 flex items-center gap-2">
+                  <img src="/images/paiements/stripe.svg" alt="Stripe" className="w-14 h-8 object-contain rounded shrink-0"/> {t('payment_stripe_info')}
                 </div>
               )}
               {sel.mode === 'paypal' && (
-                <div className="mb-5 bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-700">
-                  🅿️ {t('payment_paypal_info')}
+                <div className="mb-5 bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-700 flex items-center gap-2">
+                  <img src="/images/paiements/paypal.svg" alt="PayPal" className="w-14 h-8 object-contain rounded shrink-0"/> {t('payment_paypal_info')}
                 </div>
               )}
               <div className="bg-green-50 rounded-xl p-3 mb-4 text-xs text-green-700">

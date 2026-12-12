@@ -423,7 +423,11 @@ export default function AdminCommandes() {
                   ['Frais de courses', `${(modal.commande.frais_courses_fcfa || detailFull?.frais_courses_fcfa).toLocaleString()} FCFA`],
                 ['Paiement', detailFull?.a_encaisser
                   ? `💵 Espèces — ${detailFull.total_fcfa?.toLocaleString()} F à encaisser à la livraison`
-                  : ({especes:'Espèces', cash:'Espèces', mtn_mobile_money:'MTN MoMo', orange_money:'Orange Money', stripe:'Carte (Stripe)', paypal:'PayPal'}[detailFull?.mode_paiement || modal.commande.mode_paiement] || null)],
+                  : (() => { const mode = detailFull?.mode_paiement || modal.commande.mode_paiement
+                      const logos = { mtn_mobile_money:'/images/paiements/mtn-momo.svg', orange_money:'/images/paiements/orange-money.svg', stripe:'/images/paiements/stripe.svg', paypal:'/images/paiements/paypal.svg' }
+                      const labels = { especes:'Espèces', cash:'Espèces', mtn_mobile_money:'MTN MoMo', orange_money:'Orange Money', stripe:'Carte (Stripe)', paypal:'PayPal' }
+                      if (!labels[mode]) return null
+                      return <span className="inline-flex items-center gap-2">{logos[mode] && <img src={logos[mode]} alt="" className="h-5 w-auto object-contain rounded"/>}{labels[mode]}</span> })()],
                 ['Créneau', modal.commande.creneau],
                 ['Date livraison', modal.commande.date_livraison],
                 ['Livreur', modal.commande.livreur_nom || 'Non assigné'],

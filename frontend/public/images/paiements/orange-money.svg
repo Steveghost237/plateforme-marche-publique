@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 40" width="96" height="40">
+  <rect width="96" height="40" rx="6" fill="#FFFFFF" stroke="#E5E7EB"/>
+  <rect x="8" y="10" width="20" height="20" fill="#FF7900"/>
+  <text x="60" y="18" font-family="Arial, sans-serif" font-size="10" font-weight="bold" fill="#000000" text-anchor="middle">Orange</text>
+  <text x="60" y="30" font-family="Arial, sans-serif" font-size="10" font-weight="bold" fill="#FF7900" text-anchor="middle">Money</text>
+</svg>
