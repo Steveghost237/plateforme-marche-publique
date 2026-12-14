@@ -38,7 +38,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         resp.headers["X-XSS-Protection"] = "0"  # remplacé par CSP moderne
         resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         # Pas de Server header → moins d'info pour un attaquant
-        resp.headers.pop("server", None)
+        if "server" in resp.headers:
+            del resp.headers["server"]
         return resp
 
 
