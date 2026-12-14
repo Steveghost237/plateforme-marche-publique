@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../providers/cart_provider.dart';
+import 'payment_webview_screen.dart';
 
 const _navy  = Color(0xFF0D2137);
 const _amber = Color(0xFFFBBF24);
@@ -82,10 +82,21 @@ class _PaymentWaitingScreenState extends State<PaymentWaitingScreen>
 
   Future<void> _openCheckoutUrl() async {
     if (widget.checkoutUrl == null || widget.checkoutUrl!.isEmpty) return;
-    final uri = Uri.parse(widget.checkoutUrl!);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // Le paiement s'ouvre dans l'app (WebView intégré) — le client ne
+    // quitte jamais ComeBuy.
+    final result = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => PaymentWebViewScreen(
+        checkoutUrl: widget.checkoutUrl!,
+        numero: widget.numero,
+      ),
+    ));
+    if (!mounted) return;
+    // Retour du WebView : la redirection vers /commande/succes a été détectée.
+    if (result == 'success' &&
+        (widget.mode == 'stripe' || widget.mode == 'paypal')) {
+      _verifyStripeOrPaypal();
     }
+    // momo_hosted : le polling silencieux confirme déjà en arrière-plan.
   }
 
   // Vérification manuelle pour momo_hosted : appelle /statut-paiement-momo

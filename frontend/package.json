@@ -9,6 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@paypal/react-paypal-js": "^10.6.2",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "axios": "^1.7.2",
     "date-fns": "^3.6.0",
     "leaflet": "^1.9.4",

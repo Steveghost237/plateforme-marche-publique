@@ -8,6 +8,7 @@ import { usePanier, useAuth } from '../store'
 import { useT } from '../store/langStore'
 import SafeImg from '../components/common/SafeImg'
 import BoutonGPS from '../components/common/BoutonGPS'
+import PaiementIntegre from '../components/PaiementIntegre'
 import { POIDS_ING } from '../utils/unites'
 
 const SECTION_ICONS = {
@@ -364,6 +365,7 @@ export function Checkout() {
   const [loading, setLoading]         = useState(false)
   const [newAdr, setNewAdr]           = useState({ quartier:'', ville:'Yaoundé', libelle:'Domicile' })
   const [showNewAdr, setShowNewAdr]   = useState(false)
+  const [cmdPaiement, setCmdPaiement] = useState(null) // {id, numero} → affiche le paiement intégré
 
   const PRODUIT_TEST = '88a2bd29-d234-4ec8-a35b-6470be95d328'
   // Frais calculés dynamiquement (formule combinée distance + poids) — minimum 1000 F, gratuit pour le produit test
@@ -446,29 +448,15 @@ export function Checkout() {
       }
 
       // Initier le paiement selon le mode choisi
-      if (sel.mode === 'stripe') {
-        const { data: stripeRes } = await api.post(`/commandes/${cmd.id}/initier-paiement-stripe`, {
-          success_url: `${window.location.origin}/commande/succes?cmd=${cmd.id}&mode=stripe`,
-          cancel_url: `${window.location.origin}/panier`,
-        })
-        if (stripeRes.checkout_url) {
-          // Sauvegarder pour la page succès
-          sessionStorage.setItem('pending_order', JSON.stringify({id: cmd.id, numero: cmd.numero, lignes: lignesSel, mode: 'stripe'}))
-          window.location.href = stripeRes.checkout_url
-          return
-        }
-        throw new Error(stripeRes.error || 'Échec initiation Stripe')
-      } else if (sel.mode === 'paypal') {
-        const { data: ppRes } = await api.post(`/commandes/${cmd.id}/initier-paiement-paypal`, {
-          return_url: `${window.location.origin}/commande/succes?cmd=${cmd.id}&mode=paypal`,
-          cancel_url: `${window.location.origin}/panier`,
-        })
-        if (ppRes.checkout_url) {
-          sessionStorage.setItem('pending_order', JSON.stringify({id: cmd.id, numero: cmd.numero, lignes: lignesSel, mode: 'paypal'}))
-          window.location.href = ppRes.checkout_url
-          return
-        }
-        throw new Error(ppRes.error || 'Échec initiation PayPal')
+      if (sel.mode === 'stripe' || sel.mode === 'paypal') {
+        // Paiement intégré : le client reste sur la page, le formulaire
+        // sécurisé (Stripe Elements / boutons PayPal) s'affiche ici même.
+        sessionStorage.setItem('pending_order', JSON.stringify({id: cmd.id, numero: cmd.numero, lignes: lignesSel, mode: sel.mode}))
+        setCmdNumero(cmd.numero)
+        setLignesSnap(lignesSel)
+        setTotauxSnap({ sous: sousTotal, frais: fraisEff, courses: fraisCourses, total, points, reduction: reductionAv })
+        setCmdPaiement({ id: cmd.id, numero: cmd.numero })
+        return
       } else if (sel.mode === 'mtn_mobile_money' || sel.mode === 'orange_money') {
         const { data: momoRes } = await api.post(`/commandes/${cmd.id}/initier-paiement`, {
           telephone_paiement: sel.tel || user?.telephone,
@@ -779,7 +767,34 @@ export function Checkout() {
           )}
 
           {/* ÉTAPE 3 : PAIEMENT */}
-          {step === 3 && (
+          {step === 3 && cmdPaiement && (
+            <div className="bg-white rounded-2xl shadow-sm p-6">
+              <h2 className="font-bold text-[#0D2137] text-base mb-1 flex items-center gap-2">
+                <CreditCard size={16} className="text-amber-500"/> Finaliser le paiement
+              </h2>
+              <p className="text-xs text-gray-400 mb-4">Commande <b className="text-[#0D2137]">{cmdPaiement.numero}</b> — {totauxSnap.total.toLocaleString()} F</p>
+              <PaiementIntegre
+                cmdId={cmdPaiement.id}
+                numero={cmdPaiement.numero}
+                total={totauxSnap.total}
+                mode={sel.mode}
+                onSuccess={() => {
+                  removeKeys(lignesSel.map(l => l.key || l.produit.id))
+                  setCmdPaiement(null)
+                  setStep(4)
+                }}
+                onError={(msg) => toast.error(msg)}
+              />
+              <div className="bg-green-50 rounded-xl p-3 mt-4 text-xs text-green-700">
+                🔒 Paiement chiffré de bout en bout — aucune donnée bancaire ne transite par nos serveurs.
+              </div>
+              <button onClick={() => setCmdPaiement(null)}
+                className="w-full mt-3 text-xs text-gray-400 hover:text-gray-600 py-2">
+                ← Changer de mode de paiement
+              </button>
+            </div>
+          )}
+          {step === 3 && !cmdPaiement && (
             <div className="bg-white rounded-2xl shadow-sm p-6">
               <h2 className="font-bold text-[#0D2137] text-base mb-4 flex items-center gap-2"><CreditCard size={16} className="text-amber-500"/> {t('checkout_payment')}</h2>
               {aPrixMarche && (

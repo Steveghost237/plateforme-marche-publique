@@ -257,10 +257,14 @@ def finaliser(p: FinaliserInscriptionIn, db: Session = Depends(get_db)):
 @router.post("/connexion", response_model=TokenOut)
 @limiter.limit("10/minute")
 def connexion(request: Request, p: ConnexionIn, db: Session = Depends(get_db)):
+    from app.services.security_service import _client_ip, enregistrer_echec_login, enregistrer_login_ok
+    ip = _client_ip(request)
     user = db.query(Utilisateur).filter(Utilisateur.telephone == p.telephone, Utilisateur.deleted_at.is_(None)).first()
     if not user or not verify_password(p.mot_de_passe, user.mot_de_passe_hash or ""):
+        enregistrer_echec_login(ip, p.telephone or "")
         raise HTTPException(401, "Identifiants incorrects")
     if user.statut != "actif": raise HTTPException(403, f"Compte {user.statut}")
+    enregistrer_login_ok(ip)
     user.derniere_connexion = datetime.utcnow()
     user.derniere_plateforme = p.plateforme or "web"
     db.commit()

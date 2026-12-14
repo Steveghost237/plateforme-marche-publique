@@ -594,6 +594,85 @@ async def initier_paiement_paypal(
         return {"success": False, "error": str(e)}
 
 
+async def creer_payment_intent_stripe(
+    montant_fcfa: int,
+    email: Optional[str],
+    reference: str,
+    commande_id: str = "",
+) -> dict:
+    """Crée un PaymentIntent pour le formulaire carte intégré (sans redirection)."""
+    if not STRIPE_SECRET_KEY:
+        print(f"[STRIPE SIMULATION] intent {reference} -> {montant_fcfa} FCFA")
+        return {
+            "success": True,
+            "simulation": True,
+            "client_secret": "pi_simulation_secret",
+            "payment_intent_id": "pi_simulation",
+            "reference": reference,
+        }
+    import base64
+    auth_header = base64.b64encode(f"{STRIPE_SECRET_KEY}:".encode()).decode()
+    meta_id = commande_id or reference
+    payload = {
+        "amount": str(montant_fcfa),
+        "currency": "xaf",
+        "automatic_payment_methods[enabled]": "true",
+        "receipt_email": email or "",
+        "metadata[commande_id]": meta_id,
+        "metadata[reference]": reference,
+        "description": f"Commande {reference} — ComeBuy",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                f"{STRIPE_BASE}/payment_intents",
+                data=payload,
+                headers={
+                    "Authorization": f"Basic {auth_header}",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Idempotency-Key": f"intent-{meta_id}",
+                },
+            )
+            data = resp.json()
+            if resp.status_code in (200, 201):
+                return {
+                    "success": True,
+                    "client_secret": data.get("client_secret"),
+                    "payment_intent_id": data.get("id"),
+                    "reference": reference,
+                }
+            return {"success": False, "error": data.get("error", {}).get("message", "Erreur Stripe")}
+    except Exception as e:
+        print(f"[STRIPE INTENT ERROR] {e}")
+        return {"success": False, "error": str(e)}
+
+
+async def verifier_payment_intent(intent_id: str) -> dict:
+    """Vérifie le statut d'un PaymentIntent (paiement intégré)."""
+    if not STRIPE_SECRET_KEY:
+        return {"success": True, "simulation": True, "status": "succeeded"}
+    import base64
+    auth_header = base64.b64encode(f"{STRIPE_SECRET_KEY}:".encode()).decode()
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(
+                f"{STRIPE_BASE}/payment_intents/{intent_id}",
+                headers={"Authorization": f"Basic {auth_header}"},
+            )
+            data = resp.json()
+            if resp.status_code == 200:
+                return {
+                    "success": True,
+                    "status": data.get("status"),  # succeeded / requires_payment_method / processing
+                    "amount": data.get("amount"),
+                    "currency": data.get("currency"),
+                    "intent_id": intent_id,
+                }
+            return {"success": False, "error": data.get("error", {}).get("message")}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 async def verifier_paiement_stripe(session_id: str) -> dict:
     """Vérifie le statut réel d'une session Stripe Checkout."""
     if not STRIPE_SECRET_KEY:

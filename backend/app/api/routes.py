@@ -51,6 +51,21 @@ def _valider_prix_achat(body, reference=None, obligatoire=False, ingredient=Fals
 # ══════════════════════════════════════════════
 cat_router = APIRouter(prefix="/catalogue", tags=["Catalogue"])
 
+# ── CONFIG PUBLIQUE (clés publiques SDK paiement) ─────────────
+config_router = APIRouter(prefix="/config", tags=["Config"])
+
+@config_router.get("/paiements")
+def config_paiements():
+    """Expose les clés PUBLIQUES pour initialiser les SDK frontend (sûres à exposer)."""
+    import os
+    return {
+        "stripe_public_key": os.environ.get("STRIPE_PUBLIC_KEY", ""),
+        "paypal_client_id": os.environ.get("PAYPAL_CLIENT_ID", ""),
+        "paypal_currency": "EUR",
+    }
+
+# ── SÉCURITÉ — endpoints admin (définis après admin_router) ────
+
 @cat_router.get("/sections", response_model=List[SectionOut])
 def get_sections(db: Session = Depends(get_db)):
     return db.query(Section).filter(Section.actif == True).order_by(Section.ordre).all()
@@ -764,6 +779,48 @@ async def initier_paiement_stripe_route(cmd_id: UUID, body: dict = None, db: Ses
         db.commit()
     return result
 
+@cmd_router.post("/{cmd_id}/initier-paiement-stripe-integre")
+async def initier_paiement_stripe_integre_route(cmd_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    """Crée un PaymentIntent pour le formulaire carte intégré (sans redirection)."""
+    cmd = db.query(Commande).filter(Commande.id == cmd_id, Commande.client_id == user.id).first()
+    if not cmd: raise HTTPException(404)
+    if cmd.statut not in ("en_attente_paiement", "brouillon"): raise HTTPException(400, "Commande déjà payée ou annulée")
+    from app.services.payment_service import creer_payment_intent_stripe
+    result = await creer_payment_intent_stripe(
+        montant_fcfa=cmd.total_fcfa,
+        email=user.email,
+        reference=cmd.numero,
+        commande_id=str(cmd_id),
+    )
+    if result.get("success"):
+        pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
+        if pmt:
+            pmt.reference_externe = result.get("payment_intent_id")
+        db.commit()
+    return result
+
+
+@cmd_router.post("/{cmd_id}/verifier-paiement-stripe-integre")
+async def verifier_paiement_stripe_integre_route(cmd_id: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    """Vérifie le PaymentIntent et marque la commande comme payée."""
+    cmd = db.query(Commande).filter(Commande.id == cmd_id, Commande.client_id == user.id).first()
+    if not cmd: raise HTTPException(404)
+    pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
+    if not pmt or not pmt.reference_externe:
+        raise HTTPException(400, "Aucun paiement Stripe intégré initié")
+    from app.services.payment_service import verifier_payment_intent
+    result = await verifier_payment_intent(pmt.reference_externe)
+    if result.get("success") and (result.get("status") == "succeeded" or result.get("simulation")):
+        pmt.statut = "confirme"; pmt.confirme_at = datetime.utcnow()
+        cmd.statut = "payee"; cmd.payee_at = datetime.utcnow()
+        db.add(Notification(destinataire_id=user.id, type="commande_confirmee",
+                            titre="Paiement confirmé !", corps=f"Commande {cmd.numero} payée par carte.",
+                            donnees_json={"commande_id": str(cmd_id)}))
+        db.commit()
+        return {"success": True, "numero": cmd.numero, "statut": "payee"}
+    return {"success": False, "error": result.get("error") or "Paiement non confirmé", "status": result.get("status")}
+
+
 @cmd_router.post("/{cmd_id}/initier-paiement-paypal")
 async def initier_paiement_paypal_route(cmd_id: UUID, body: dict = None, db: Session = Depends(get_db), user=Depends(get_current_user)):
     """Initie un paiement PayPal"""
@@ -1226,6 +1283,29 @@ def tout_lire(db: Session = Depends(get_db), user=Depends(get_current_user)):
 # ADMIN
 # ══════════════════════════════════════════════
 admin_router = APIRouter(prefix="/admin", tags=["Administration"])
+
+# ── SÉCURITÉ — rapport + déblocage (admin only) ────────────────
+@admin_router.get("/securite/rapport")
+def securite_rapport(user=Depends(get_current_admin)):
+    """Journal des événements de sécurité des dernières 24h + IPs bannies."""
+    from app.services.security_service import rapport_securite
+    return rapport_securite()
+
+@admin_router.post("/securite/rapport-email")
+def securite_rapport_email(user=Depends(get_current_admin)):
+    """Envoie le rapport de sécurité au Gmail admin immédiatement."""
+    from app.services.security_service import envoyer_rapport_quotidien
+    return envoyer_rapport_quotidien()
+
+@admin_router.post("/securite/debannir/{ip}")
+def securite_debannir(ip: str, user=Depends(get_current_admin)):
+    """Retire une IP de la liste de blocage."""
+    from app.services import security_service as ss
+    with ss._lock:
+        ss._ip_banned_until.pop(ip, None)
+        ss._ip_violations.pop(ip, None)
+        ss._ip_login_fails.pop(ip, None)
+    return {"success": True, "ip": ip}
 
 # ── SCOPE AGENT COMMERCIAL ──
 # Un agent ne voit que les données liées à son point d'achat (marché).
