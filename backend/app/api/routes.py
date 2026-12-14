@@ -755,6 +755,7 @@ async def initier_paiement_stripe_route(cmd_id: UUID, body: dict = None, db: Ses
         description=f"Commande {cmd.numero} — ComeBuy",
         success_url=body.get("success_url", ""),
         cancel_url=body.get("cancel_url", ""),
+        commande_id=str(cmd_id),
     )
     if result.get("success"):
         pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()
@@ -778,6 +779,7 @@ async def initier_paiement_paypal_route(cmd_id: UUID, body: dict = None, db: Ses
         description=f"Commande {cmd.numero} — ComeBuy",
         return_url=body.get("return_url", ""),
         cancel_url=body.get("cancel_url", ""),
+        commande_id=str(cmd_id),
     )
     if result.get("success"):
         pmt = db.query(Paiement).filter(Paiement.commande_id == cmd_id).first()

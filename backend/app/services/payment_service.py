@@ -431,6 +431,7 @@ async def initier_paiement_stripe(
     description: str = "Commande Marché·CM",
     success_url: str = "",
     cancel_url: str = "",
+    commande_id: str = "",
 ) -> dict:
     """Crée une session Stripe Checkout (redirige l'utilisateur vers Stripe)."""
     if not STRIPE_SECRET_KEY:
@@ -446,6 +447,7 @@ async def initier_paiement_stripe(
     import base64
     auth_header = base64.b64encode(f"{STRIPE_SECRET_KEY}:".encode()).decode()
 
+    meta_id = commande_id or reference
     payload = {
         "payment_method_types[]": "card",
         "line_items[0][price_data][currency]": "xaf",
@@ -455,6 +457,11 @@ async def initier_paiement_stripe(
         "mode": "payment",
         "client_reference_id": reference,
         "customer_email": email or "",
+        "phone_number_collection[enabled]": "true",
+        "metadata[commande_id]": meta_id,
+        "metadata[reference]": reference,
+        "payment_intent_data[metadata][commande_id]": meta_id,
+        "payment_intent_data[metadata][reference]": reference,
         "success_url": success_url or f"{settings.FRONTEND_URL}/commande/succes?ref={{CHECKOUT_SESSION_ID}}",
         "cancel_url": cancel_url or f"{settings.FRONTEND_URL}/panier",
     }
@@ -467,6 +474,7 @@ async def initier_paiement_stripe(
                 headers={
                     "Authorization": f"Basic {auth_header}",
                     "Content-Type": "application/x-www-form-urlencoded",
+                    "Idempotency-Key": f"checkout-{meta_id}",
                 },
             )
             data = resp.json()
@@ -518,6 +526,7 @@ async def initier_paiement_paypal(
     description: str = "Commande Marché·CM",
     return_url: str = "",
     cancel_url: str = "",
+    commande_id: str = "",
 ) -> dict:
     """Crée une commande PayPal (redirige l'utilisateur vers PayPal)."""
     if not PAYPAL_CLIENT_ID or not PAYPAL_SECRET:
@@ -541,6 +550,7 @@ async def initier_paiement_paypal(
         "intent": "CAPTURE",
         "purchase_units": [{
             "reference_id": reference,
+            "custom_id": commande_id or reference,
             "description": description,
             "amount": {
                 "currency_code": "EUR",
@@ -563,6 +573,7 @@ async def initier_paiement_paypal(
                 headers={
                     "Authorization": f"Bearer {token}",
                     "Content-Type": "application/json",
+                    "PayPal-Request-Id": f"order-{commande_id or reference}",
                 },
             )
             data = resp.json()

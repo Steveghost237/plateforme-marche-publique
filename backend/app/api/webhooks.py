@@ -121,10 +121,17 @@ async def stripe_webhook(
     if event_type in ("checkout.session.completed", "payment_intent.succeeded"):
         session_id = obj.get("id")
         client_ref = obj.get("client_reference_id")  # = cmd.numero pour Checkout
+        metadata = obj.get("metadata") or {}
         payment_status = obj.get("payment_status") or obj.get("status")
 
-        if payment_status in ("paid", "succeeded") and client_ref:
-            cmd = db.query(Commande).filter(Commande.numero == client_ref).first()
+        if payment_status in ("paid", "succeeded"):
+            cmd = None
+            if client_ref:
+                cmd = db.query(Commande).filter(Commande.numero == client_ref).first()
+            if not cmd and metadata.get("commande_id"):
+                cmd = db.query(Commande).filter(Commande.id == metadata["commande_id"]).first()
+            if not cmd and metadata.get("reference"):
+                cmd = db.query(Commande).filter(Commande.numero == metadata["reference"]).first()
             if cmd:
                 pmt = db.query(Paiement).filter(Paiement.commande_id == cmd.id).first()
                 if pmt and session_id:
