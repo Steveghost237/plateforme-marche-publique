@@ -1,4 +1,4 @@
-package cm.marche.marche_mobile
+package com.comebuy.myapp
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -13,6 +13,7 @@ import { Profil, MesCommandes, MesAdresses, Aide, Fidelite, Notifications } from
 import SuiviCommande from './pages/SuiviCommande'
 import CommandeSucces from './pages/CommandeSucces'
 import Sondage from './pages/Sondage'
+import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite'
 import { AdminDashboard } from './pages/Admin'
 import AdminCommandes from './pages/AdminCommandes'
 import AdminLivreurs from './pages/AdminLivreurs'
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="/notifications" element={<ProtectedRoute><PublicLayout><Notifications/></PublicLayout></ProtectedRoute>}/>
         <Route path="/adresses" element={<ProtectedRoute><PublicLayout><MesAdresses/></PublicLayout></ProtectedRoute>}/>
         <Route path="/aide" element={<PublicLayout><Aide/></PublicLayout>}/>
+        <Route path="/confidentialite" element={<PublicLayout><PolitiqueConfidentialite/></PublicLayout>}/>
         <Route path="/suivi/:id"  element={<ProtectedRoute><SuiviCommande/></ProtectedRoute>}/>
         <Route path="/sondage/:id" element={<ProtectedRoute><Sondage/></ProtectedRoute>}/>
 
